@@ -10,6 +10,8 @@
   let cases = [];
   let me = { role: 'admin' };
   let saveAs = null; // 'draft' | 'proposed' | 'published' 
+  let preview = false; let previewRevealed = false;
+  $: pOptions = q.options.map((o, i) => ({ text: o, img: q.optionImages?.[i] || null, i })).filter(x => x.text.trim() || x.img);
   let newCaseTitle = '';
   async function createCase() {
     if (!newCaseTitle.trim()) return;
@@ -268,6 +270,7 @@
     <div class="alert warn">↩ {$t('review.returned')} : « {q.reviewNote} »</div>
   {/if}
   <div class="row" style="justify-content:flex-end; gap:10px">
+    <button class="btn secondary" on:click={() => { preview = true; previewRevealed = false; }} disabled={!q.statement.trim()}>👁 {$t('q.preview')}</button>
     <a class="btn secondary" href="#/questions">{$t('common.cancel')}</a>
     <button class="btn secondary" on:click={() => { saveAs = 'draft'; save(); }} disabled={saving}>💾 {$t('status.draftsave')}</button>
     {#if me.role === 'admin'}
@@ -278,7 +281,56 @@
   </div>
 </div>
 
+{#if preview}
+  <div class="pv-bg" on:click|self={() => (preview = false)}>
+    <div class="pv">
+      <div class="pv-head"><span>👁 {$t('q.preview')} — {$t('q.previewhint')}</span><button class="btn small secondary" on:click={() => (preview = false)}>✕ {$t('common.close')}</button></div>
+      <div class="pv-screen">
+        <div class="pv-statement">{q.statement}</div>
+        {#if q.images?.length}<div class="pv-imgs">{#each q.images as im (im)}<img src={'/images/' + im} alt="" />{/each}</div>{/if}
+        <div class="pv-props">
+          {#each pOptions as o}
+            <div class="pv-prop" class:pv-good={previewRevealed && q.correct.includes(o.i)} class:pv-bad={previewRevealed && !q.correct.includes(o.i)}>
+              <span class="pv-letter">{'ABCDE'[o.i]}</span>
+              <span style="flex:1">
+                {#if o.img}<img class="pv-optimg" src={'/images/' + o.img} alt="" />{/if}
+                {#if o.text.trim()}<span style="display:block">{o.text}</span>{/if}
+              </span>
+            </div>
+          {/each}
+        </div>
+        {#if previewRevealed}
+          <div class="pv-explain">
+            <b>{$t('play.answer')} : {q.correct.filter(c => pOptions.some(o => o.i === c)).map(c => 'ABCDE'[c]).join(' + ') || '—'}.</b>
+            {#if q.explanation}&nbsp;{q.explanation}{/if}
+            {#if q.explanationImages?.length}<div class="pv-imgs" style="margin-top:8px">{#each q.explanationImages as im (im)}<img src={'/images/' + im} alt="" />{/each}</div>{/if}
+          </div>
+        {/if}
+      </div>
+      <div class="row" style="gap:8px; margin-top:10px; justify-content:center">
+        <button class="btn" on:click={() => (previewRevealed = !previewRevealed)}>{previewRevealed ? '🙈 ' + $t('q.previewquestion') : '👁 ' + $t('q.previewreveal')}</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
 <style>
+  .pv-bg { position: fixed; inset: 0; background: rgba(10,20,35,.6); z-index: 950; display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .pv { background: var(--bg); border-radius: 14px; max-width: 860px; width: 100%; max-height: 94vh; display: flex; flex-direction: column; padding: 14px 16px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .pv-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; font-weight: 700; font-size: 13.5px; color: var(--ink-dim); }
+  .pv-screen { background: var(--proj-bg); color: var(--proj-ink); border-radius: 12px; padding: 22px 26px; overflow: auto; }
+  .pv-statement { font-size: 21px; font-weight: 800; line-height: 1.35; margin-bottom: 14px; }
+  .pv-imgs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pv-imgs img { max-height: 140px; max-width: 46%; border-radius: 8px; background: #fff; }
+  .pv-props { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .pv-prop { display: flex; gap: 10px; align-items: center; background: var(--proj-panel); border: 2px solid transparent; border-radius: 10px; padding: 10px 12px; font-size: 15px; }
+  .pv-letter { width: 28px; height: 28px; border-radius: 8px; background: var(--proj-chip); color: var(--proj-chip-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; }
+  .pv-prop.pv-good { border-color: var(--ok); } .pv-prop.pv-good .pv-letter { background: var(--ok); color: var(--ok-ink); }
+  .pv-prop.pv-bad { opacity: .45; }
+  .pv-optimg { display: block; max-height: 110px; max-width: 100%; border-radius: 8px; background: #fff; margin-bottom: 4px; }
+  .pv-explain { margin-top: 14px; background: var(--proj-chip); border-left: 4px solid var(--proj-accent); border-radius: 8px; padding: 10px 14px; line-height: 1.5; font-size: 14.5px; }
+  @media (max-width: 640px) { .pv-props { grid-template-columns: 1fr; } }
+
   .correct-toggle {
     width: 42px; height: 42px; flex-shrink: 0; border-radius: calc(var(--radius) - 3px);
     border: 2px solid var(--border); background: var(--panel); color: var(--ink-dim);

@@ -2,6 +2,12 @@
    La première entrée définit aussi le numéro de version affiché dans l'application. */
 export const CHANGELOG = [
   {
+    v: '0.13', date: '2026-12-14',
+    fr: ["Bouton « 👁 Aperçu » dans le formulaire de question : relisez la question telle qu'elle apparaîtra à l'écran public, avant et après révélation de la réponse (explication et toutes les images comprises), sans lancer de session."],
+    en: ['“👁 Preview” button in the question form: proofread the question exactly as it will appear on the public display, before and after the answer is revealed (explanation and all pictures included), without starting a session.'],
+    de: ['Schaltfläche «👁 Vorschau» im Fragenformular: Prüfen Sie die Frage genau so, wie sie auf dem Publikumsbildschirm erscheint, vor und nach Aufdecken der Antwort (inkl. Erklärung und aller Bilder), ohne eine Sitzung zu starten.']
+  },
+  {
     v: '0.12', date: '2026-12-14',
     fr: ["Illustrations de l'explication : jusqu'à 3 images montrées uniquement après la réponse, avec le commentaire pédagogique (écran public, smartphones, console). Correction au passage : les smartphones recevaient seulement la première illustration d'énoncé et pas les réponses en image.",
          "Affiche A4 téléchargeable (PDF) avec grand QR code et code de session, pour l'entrée de salle ou les tables — bouton dans le détail de session.",
