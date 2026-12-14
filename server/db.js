@@ -164,6 +164,56 @@ export async function initSchema() {
     code TEXT NOT NULL,
     created_at TEXT DEFAULT (datetime('now'))
   )`);
+  /* v0.14 : espaces de travail (multi-banques) — chaque contenu appartient à un espace ;
+     un espace a des membres ; l'admin est membre implicite de tous. */
+  await db.execute(`CREATE TABLE IF NOT EXISTS spaces (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'shared',   -- personal | shared
+    owner_id INTEGER,                      -- personal : l'utilisateur propriétaire
+    created_at TEXT DEFAULT (datetime('now'))
+  )`);
+  await db.execute(`CREATE TABLE IF NOT EXISTS space_members (
+    space_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    PRIMARY KEY (space_id, user_id)
+  )`);
+  await addCol('questions', 'space_id', 'INTEGER');
+  await addCol('sessions', 'space_id', 'INTEGER');
+  await addCol('clinical_cases', 'space_id', 'INTEGER');
+  // tags : l'unicité du nom devient par espace → reconstruction (l'ancienne table a UNIQUE(name))
+  if (!(await cols('tags')).includes('space_id')) {
+    await db.execute('ALTER TABLE tags RENAME TO tags_old');
+    await db.execute('CREATE TABLE tags (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, space_id INTEGER)');
+    await db.execute('INSERT INTO tags (id, name) SELECT id, name FROM tags_old');
+    await db.execute('DROP TABLE tags_old');
+  }
+  await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_space_name ON tags (space_id, name)');
+}
+
+/* Espaces : migration et réparation idempotentes (appelé au démarrage et après une restauration).
+   - crée l'espace commun s'il n'existe aucun espace partagé ; à sa création, tous les utilisateurs
+     existants en deviennent membres (la banque actuelle reste accessible à tous, comme avant) ;
+   - crée l'espace personnel manquant de chaque utilisateur ;
+   - rattache à l'espace commun tout contenu sans espace (données antérieures à v0.14). */
+export async function ensureSpaces() {
+  let common = await get("SELECT * FROM spaces WHERE kind = 'shared' ORDER BY id LIMIT 1");
+  if (!common) {
+    const info = await run("INSERT INTO spaces (name, kind) VALUES ('Banque commune', 'shared')");
+    common = await get('SELECT * FROM spaces WHERE id = ?', [info.lastInsertRowid]);
+    for (const u of await all('SELECT id FROM users'))
+      await run('INSERT OR IGNORE INTO space_members (space_id, user_id) VALUES (?, ?)', [common.id, u.id]);
+  }
+  for (const u of await all('SELECT id, name FROM users')) {
+    const p = await get("SELECT id FROM spaces WHERE kind = 'personal' AND owner_id = ?", [u.id]);
+    if (!p) {
+      const info = await run("INSERT INTO spaces (name, kind, owner_id) VALUES (?, 'personal', ?)", [u.name, u.id]);
+      await run('INSERT OR IGNORE INTO space_members (space_id, user_id) VALUES (?, ?)', [info.lastInsertRowid, u.id]);
+    }
+  }
+  for (const t of ['questions', 'sessions', 'clinical_cases', 'tags'])
+    await run(`UPDATE ${t} SET space_id = ? WHERE space_id IS NULL`, [common.id]);
+  return common;
 }
 
 export async function getSetting(key, fallback = null) {

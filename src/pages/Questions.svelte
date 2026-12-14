@@ -58,6 +58,16 @@
     bulkMsg = `✓ ${r.updated}`; bulkAdd = ''; bulkRemove = ''; setTimeout(() => (bulkMsg = ''), 2500);
     load();
   }
+  // Copier la sélection vers un autre espace de travail
+  import { getSpace } from '../lib/api.js';
+  let spaces = []; let copyTarget = '';
+  onMount(async () => { try { spaces = (await api.get('/api/spaces')).spaces.filter(s => s.id !== getSpace()); } catch {} });
+  async function copyToSpace() {
+    if (!selected.size || !copyTarget) return;
+    const r = await api.post('/api/questions/copy-to-space', { ids: [...selected], spaceId: Number(copyTarget) });
+    bulkMsg = $t('spaces.copied', { c: r.copied, s: r.skipped }); copyTarget = ''; selected = new Set();
+    setTimeout(() => (bulkMsg = ''), 3500);
+  }
   function letters(q) { return q.correct.map(i => 'ABCDE'[i]).join(', '); }
 </script>
 
@@ -147,9 +157,16 @@
       <input placeholder={$t('bulk.add')} bind:value={bulkAdd} style="max-width:220px" />
       <input placeholder={$t('bulk.remove')} bind:value={bulkRemove} style="max-width:220px" />
       <button class="btn small" on:click={applyBulk} disabled={!bulkAdd.trim() && !bulkRemove.trim()}>{$t('bulk.apply')}</button>
+      {#if spaces.length}
+        <select bind:value={copyTarget} style="width:auto; max-width:200px">
+          <option value="">{$t('spaces.copyto')}</option>
+          {#each spaces as s (s.id)}<option value={s.id}>{(s.kind === 'personal' ? '👤 ' : '🗂️ ') + (s.own ? $t('spaces.mine') : s.name)}</option>{/each}
+        </select>
+        <button class="btn small" on:click={copyToSpace} disabled={!copyTarget}>{$t('spaces.copy')}</button>
+      {/if}
       <button class="btn small secondary" on:click={() => (selected = new Set())}>{$t('common.cancel')}</button>
-      {#if bulkMsg}<span style="color:var(--ok); font-weight:800">{bulkMsg}</span>{/if}
     {/if}
+    {#if bulkMsg}<span style="color:var(--ok); font-weight:800">{bulkMsg}</span>{/if}
   </div>
 {/if}
 

@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { all, get, run, initSchema, getSetting, setSetting } from './db.js';
+import { all, get, run, initSchema, ensureSpaces, getSetting, setSetting } from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -39,6 +39,7 @@ async function ensureAdmin() {
   }
 }
 await ensureAdmin();
+await ensureSpaces();
 async function authEnabled() { return (await get('SELECT COUNT(*) AS c FROM users WHERE active = 1')).c > 0; }
 async function userFromReq(req) {
   const t = req.headers['x-docbingo-token']; if (!t) return null;
@@ -70,6 +71,78 @@ app.use('/api', async (req, res, next) => {
   req.user = u; next();
 });
 const adminOnly = (req, res, next) => (req.user?.role === 'admin' ? next() : res.status(403).json({ error: 'admin_only' }));
+
+/* ---------- Espaces de travail (v0.14) ----------
+   Chaque contenu (questions, sessions, cas cliniques, mots-clés) appartient à un espace.
+   L'admin (et le mode sans comptes) est membre implicite de tous les espaces. */
+async function inSpace(user, spaceId) {
+  if (!user || user.role === 'admin' || !user.id) return true;
+  return !!(await get('SELECT 1 FROM space_members WHERE space_id = ? AND user_id = ?', [spaceId, user.id]));
+}
+async function userSpaces(user) {
+  const order = "ORDER BY CASE kind WHEN 'shared' THEN 0 ELSE 1 END, name COLLATE NOCASE";
+  if (!user || user.role === 'admin' || !user.id) return all(`SELECT * FROM spaces ${order}`);
+  return all(`SELECT s.* FROM spaces s JOIN space_members m ON m.space_id = s.id WHERE m.user_id = ? ${order}`, [user.id]);
+}
+/* Espace courant : en-tête X-DocBingo-Space si valide, sinon le premier espace partagé accessible
+   (la banque historique : rien ne change pour les utilisateurs existants), sinon l'espace personnel. */
+app.use('/api', async (req, res, next) => {
+  if (req.path === '/login' || req.path === '/ping' || req.path.startsWith('/auth/') || req.path.startsWith('/demo/') || req.path.startsWith('/remote/') || req.path.startsWith('/join') || req.path.startsWith('/p/')) return next();
+  const wanted = Number(req.headers['x-docbingo-space'] || 0);
+  let space = wanted ? await get('SELECT * FROM spaces WHERE id = ?', [wanted]) : null;
+  if (space && !(await inSpace(req.user, space.id))) space = null;
+  if (!space) {
+    const mine = await userSpaces(req.user);
+    space = mine.find(s => s.kind === 'shared') || mine[0] || null;
+  }
+  if (!space) space = await ensureSpaces();
+  req.space = space;
+  next();
+});
+app.get('/api/spaces', h(async (req, res) => {
+  const mine = await userSpaces(req.user);
+  res.json({ current: req.space?.id || null, spaces: mine.map(s => ({ id: s.id, name: s.name, kind: s.kind, own: s.kind === 'personal' && s.owner_id === req.user?.id })) });
+}));
+/* Gestion (admin) : création, renommage, membres, suppression (espaces partagés vides uniquement) */
+app.get('/api/spaces/all', adminOnly, h(async (req, res) => {
+  const spaces = await all("SELECT * FROM spaces ORDER BY CASE kind WHEN 'shared' THEN 0 ELSE 1 END, name COLLATE NOCASE");
+  const members = await all('SELECT space_id, user_id FROM space_members');
+  const counts = Object.fromEntries((await all('SELECT space_id, COUNT(*) AS c FROM questions WHERE deleted_at IS NULL GROUP BY space_id')).map(r => [r.space_id, r.c]));
+  const sess = Object.fromEntries((await all('SELECT space_id, COUNT(*) AS c FROM sessions GROUP BY space_id')).map(r => [r.space_id, r.c]));
+  res.json(spaces.map(s => ({ id: s.id, name: s.name, kind: s.kind, ownerId: s.owner_id, questions: counts[s.id] || 0, sessions: sess[s.id] || 0, memberIds: members.filter(m => m.space_id === s.id).map(m => m.user_id) })));
+}));
+app.post('/api/spaces', adminOnly, h(async (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 80);
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  const info = await run("INSERT INTO spaces (name, kind) VALUES (?, 'shared')", [name]);
+  res.json({ id: info.lastInsertRowid, name, kind: 'shared' });
+}));
+app.put('/api/spaces/:id', adminOnly, h(async (req, res) => {
+  const s = await get('SELECT * FROM spaces WHERE id = ?', [req.params.id]);
+  if (!s) return res.status(404).json({ error: 'not_found' });
+  if (s.kind !== 'shared') return res.status(400).json({ error: 'personal_space' });
+  const name = String(req.body?.name || '').trim().slice(0, 80);
+  if (name) await run('UPDATE spaces SET name = ? WHERE id = ?', [name, s.id]);
+  if (Array.isArray(req.body?.memberIds)) {
+    await run('DELETE FROM space_members WHERE space_id = ?', [s.id]);
+    for (const uid of [...new Set(req.body.memberIds.map(Number).filter(Boolean))])
+      await run('INSERT OR IGNORE INTO space_members (space_id, user_id) VALUES (?, ?)', [s.id, uid]);
+  }
+  res.json({ ok: true });
+}));
+app.delete('/api/spaces/:id', adminOnly, h(async (req, res) => {
+  const s = await get('SELECT * FROM spaces WHERE id = ?', [req.params.id]);
+  if (!s) return res.status(404).json({ error: 'not_found' });
+  if (s.kind !== 'shared') return res.status(400).json({ error: 'personal_space' });
+  const nq = (await get('SELECT COUNT(*) AS c FROM questions WHERE space_id = ?', [s.id])).c;
+  const ns = (await get('SELECT COUNT(*) AS c FROM sessions WHERE space_id = ?', [s.id])).c;
+  if (nq || ns) return res.status(400).json({ error: 'not_empty', questions: nq, sessions: ns });
+  await run('DELETE FROM space_members WHERE space_id = ?', [s.id]);
+  await run('DELETE FROM tags WHERE space_id = ?', [s.id]);
+  await run('DELETE FROM clinical_cases WHERE space_id = ?', [s.id]);
+  await run('DELETE FROM spaces WHERE id = ?', [s.id]);
+  res.json({ ok: true });
+}));
 
 /* ---------- Mot de passe oublié (email) ----------
    Envoi via SMTP si configuré (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM, APP_URL) ; sinon la fonction indique de contacter l'administrateur. */
@@ -197,6 +270,9 @@ app.post('/api/users', adminOnly, h(async (req, res) => {
   if (await get('SELECT id FROM users WHERE email = ?', [email])) return res.status(400).json({ error: 'exists' });
   const temp = req.body?.password || crypto.randomBytes(6).toString('base64url');
   const info = await run('INSERT INTO users (email, name, role, pass_hash, must_change) VALUES (?, ?, ?, ?, 1)', [email, name, role, hashPw(temp)]);
+  // espace personnel automatique
+  const sp = await run("INSERT INTO spaces (name, kind, owner_id) VALUES (?, 'personal', ?)", [name, info.lastInsertRowid]);
+  await run('INSERT OR IGNORE INTO space_members (space_id, user_id) VALUES (?, ?)', [sp.lastInsertRowid, info.lastInsertRowid]);
   res.json({ id: info.lastInsertRowid, email, name, role, tempPassword: temp });
 }));
 app.put('/api/users/:id', adminOnly, h(async (req, res) => {
@@ -207,6 +283,7 @@ app.put('/api/users/:id', adminOnly, h(async (req, res) => {
   const active = req.body?.active !== undefined ? (req.body.active ? 1 : 0) : u.active;
   if (u.id === req.user.id && (role !== 'admin' || !active)) return res.status(400).json({ error: 'self' });
   await run('UPDATE users SET name = ?, role = ?, active = ? WHERE id = ?', [name, role, active, u.id]);
+  await run("UPDATE spaces SET name = ? WHERE kind = 'personal' AND owner_id = ?", [name, u.id]);
   let tempPassword = null;
   if (req.body?.resetPassword) { tempPassword = crypto.randomBytes(6).toString('base64url'); await run('UPDATE users SET pass_hash = ?, must_change = 1 WHERE id = ?', [hashPw(tempPassword), u.id]); }
   res.json({ ok: true, tempPassword });
@@ -230,28 +307,32 @@ async function rowToQuestion(row) {
     explanation: row.explanation, lang: row.lang,
     difficulty: row.difficulty ?? 2, caseId: row.case_id ?? null, caseOrder: row.case_order ?? 0,
     status: row.status || 'published', authorId: row.author_id ?? null, authorName: row.origin_author ?? row.author_name ?? null, reviewNote: row.review_note ?? null,
-    source: row.source || 'manual', deletedAt: row.deleted_at ?? null,
+    source: row.source || 'manual', deletedAt: row.deleted_at ?? null, spaceId: row.space_id ?? null,
     usedCount: row.used_count, createdAt: row.created_at, updatedAt: row.updated_at, tags
   };
 }
 const Q_SELECT = 'SELECT q.*, u.name AS author_name FROM questions q LEFT JOIN users u ON u.id = q.author_id';
-async function allQuestions(onlyPublished = false) {
-  const rows = await all(Q_SELECT + ' WHERE q.deleted_at IS NULL' + (onlyPublished ? " AND COALESCE(q.status, 'published') = 'published'" : '') + ' ORDER BY q.updated_at DESC');
+async function allQuestions(onlyPublished = false, spaceId = null) {
+  const rows = await all(Q_SELECT + ' WHERE q.deleted_at IS NULL' + (spaceId ? ' AND q.space_id = ?' : '') + (onlyPublished ? " AND COALESCE(q.status, 'published') = 'published'" : '') + ' ORDER BY q.updated_at DESC', spaceId ? [spaceId] : []);
   return Promise.all(rows.map(rowToQuestion));
 }
 async function getQuestion(id) { return rowToQuestion(await get(Q_SELECT + ' WHERE q.id = ?', [id])); }
-function statusForCreate(user, wanted) {
-  if (user.role === 'admin') return wanted === 'draft' ? 'draft' : 'published';
+/* Dans son espace personnel, l'auteur publie directement (personne d'autre n'y relit) ;
+   ailleurs, le flux éditorial habituel s'applique (admin publie, auteur propose). */
+const ownPersonal = (user, space) => !!(space && space.kind === 'personal' && space.owner_id != null && space.owner_id === user?.id);
+function statusForCreate(user, wanted, space) {
+  if (user.role === 'admin' || ownPersonal(user, space)) return wanted === 'draft' ? 'draft' : 'published';
   return wanted === 'draft' ? 'draft' : 'proposed';
 }
 
-async function setQuestionTags(questionId, tags) {
+async function setQuestionTags(questionId, tags, spaceId) {
+  if (spaceId == null) spaceId = (await get('SELECT space_id FROM questions WHERE id = ?', [questionId]))?.space_id ?? null;
   await run('DELETE FROM question_tags WHERE question_id = ?', [questionId]);
   for (const raw of tags || []) {
     const name = String(raw).trim().replace(/^#/, '').toLowerCase();
     if (!name) continue;
-    await run('INSERT OR IGNORE INTO tags (name) VALUES (?)', [name]);
-    const tag = await get('SELECT id FROM tags WHERE name = ?', [name]);
+    await run('INSERT OR IGNORE INTO tags (name, space_id) VALUES (?, ?)', [name, spaceId]);
+    const tag = await get('SELECT id FROM tags WHERE name = ? AND space_id IS ?', [name, spaceId]);
     await run('INSERT OR IGNORE INTO question_tags (question_id, tag_id) VALUES (?, ?)', [questionId, tag.id]);
   }
   await run('DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM question_tags)');
@@ -278,7 +359,7 @@ function similarity(a, b) {
 /* ---------- Questions ---------- */
 app.get('/api/questions', h(async (req, res) => {
   const { search = '', tags = '', logic = 'or', difficulty = '', caseId = '', status = '', mine = '' } = req.query;
-  let rows = await allQuestions();
+  let rows = await allQuestions(false, req.space.id);
   if (req.user.role !== 'admin') rows = rows.filter(q => q.status === 'published' || q.authorId === req.user.id);
   if (status) rows = rows.filter(q => q.status === status);
   if (mine) rows = rows.filter(q => q.authorId === req.user.id);
@@ -301,13 +382,14 @@ app.get('/api/questions', h(async (req, res) => {
 }));
 
 app.get('/api/questions/trash', h(async (req, res) => {
-  const rows = await all(Q_SELECT + ' WHERE q.deleted_at IS NOT NULL ORDER BY q.deleted_at DESC');
+  const rows = await all(Q_SELECT + ' WHERE q.deleted_at IS NOT NULL AND q.space_id = ? ORDER BY q.deleted_at DESC', [req.space.id]);
   let qs = await Promise.all(rows.map(rowToQuestion));
   if (req.user.role !== 'admin') qs = qs.filter(q => q.authorId === req.user.id);
   res.json(qs);
 }));
 app.get('/api/questions/:id', h(async (req, res) => {
   const q = await getQuestion(req.params.id);
+  if (q && !(await inSpace(req.user, q.spaceId))) return res.status(403).json({ error: 'forbidden' });
   if (q && req.user.role !== 'admin' && q.status !== 'published' && q.authorId !== req.user.id) return res.status(403).json({ error: 'forbidden' });
   q ? res.json(q) : res.status(404).json({ error: 'not_found' });
 }));
@@ -338,12 +420,12 @@ app.post('/api/questions', charterRequired, h(async (req, res) => {
   const b = req.body;
   const err = validateQuestion(b);
   if (err) return res.status(400).json({ error: err });
-  const status = statusForCreate(req.user, b.status);
+  const status = statusForCreate(req.user, b.status, req.space);
   const info = await run(
-    'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source, space_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), imagesOf(b)[0] || null, JSON.stringify(imagesOf(b)), JSON.stringify(optionImagesOf(b)), JSON.stringify(explImagesOf(b)), b.explanation || null, b.lang || 'fr',
-     [1,2,3].includes(Number(b.difficulty)) ? Number(b.difficulty) : 2, b.caseId || null, Number(b.caseOrder) || 0, req.user.id, status, b.source === 'ai' ? 'ai' : 'manual']);
-  await setQuestionTags(info.lastInsertRowid, b.source === 'ai' ? [...(b.tags || []), 'ia'] : b.tags);
+     [1,2,3].includes(Number(b.difficulty)) ? Number(b.difficulty) : 2, b.caseId || null, Number(b.caseOrder) || 0, req.user.id, status, b.source === 'ai' ? 'ai' : 'manual', req.space.id]);
+  await setQuestionTags(info.lastInsertRowid, b.source === 'ai' ? [...(b.tags || []), 'ia'] : b.tags, req.space.id);
   res.json(await getQuestion(info.lastInsertRowid));
 }));
 
@@ -353,10 +435,12 @@ app.put('/api/questions/:id', h(async (req, res) => {
   if (err) return res.status(400).json({ error: err });
   const cur = await getQuestion(req.params.id);
   if (!cur) return res.status(404).json({ error: 'not_found' });
+  if (!(await inSpace(req.user, cur.spaceId))) return res.status(403).json({ error: 'forbidden' });
   if (req.user.role !== 'admin' && cur.authorId !== req.user.id) return res.status(403).json({ error: 'forbidden' });
-  // auteur : une question publiée modifiée repasse en "proposée" ; brouillon → proposée si demandé
+  // auteur : une question publiée modifiée repasse en "proposée" (sauf espace personnel) ; brouillon → proposée si demandé
+  const qSpace = cur.spaceId ? await get('SELECT * FROM spaces WHERE id = ?', [cur.spaceId]) : null;
   let status = cur.status;
-  if (req.user.role === 'admin') status = b.status === 'draft' ? 'draft' : (b.status === 'proposed' ? 'proposed' : 'published');
+  if (req.user.role === 'admin' || ownPersonal(req.user, qSpace)) status = b.status === 'draft' ? 'draft' : (b.status === 'proposed' ? 'proposed' : 'published');
   else status = b.status === 'draft' ? 'draft' : 'proposed';
   const r = await run(
     `UPDATE questions SET statement=?, options=?, correct=?, image=?, images=?, option_images=?, explanation_images=?, explanation=?, lang=?, difficulty=?, case_id=?, case_order=?, status=?, updated_at=datetime('now') WHERE id=?`,
@@ -370,7 +454,7 @@ app.put('/api/questions/:id', h(async (req, res) => {
 /* Validation éditoriale (admin) */
 app.get('/api/review/pending', h(async (req, res) => {
   if (req.user.role !== 'admin') return res.json({ count: 0 });
-  res.json({ count: (await get("SELECT COUNT(*) AS c FROM questions WHERE status = 'proposed'")).c });
+  res.json({ count: (await get("SELECT COUNT(*) AS c FROM questions WHERE status = 'proposed' AND deleted_at IS NULL AND space_id = ?", [req.space.id])).c });
 }));
 app.post('/api/questions/:id/review', adminOnly, h(async (req, res) => {
   const action = req.body?.action; const note = String(req.body?.note || '').slice(0, 500) || null;
@@ -382,8 +466,8 @@ app.post('/api/questions/:id/review', adminOnly, h(async (req, res) => {
 /* Corbeille : la suppression est d'abord logique (deleted_at) ; les questions en corbeille n'entrent jamais dans une session. */
 const canTrash = (user, q) => user.role === 'admin' || (q.authorId === user.id && q.status !== 'published');
 app.delete('/api/questions/trash', h(async (req, res) => {
-  const where = req.user.role === 'admin' ? 'deleted_at IS NOT NULL' : 'deleted_at IS NOT NULL AND author_id = ?';
-  const args = req.user.role === 'admin' ? [] : [req.user.id];
+  const where = req.user.role === 'admin' ? 'deleted_at IS NOT NULL AND space_id = ?' : 'deleted_at IS NOT NULL AND space_id = ? AND author_id = ?';
+  const args = req.user.role === 'admin' ? [req.space.id] : [req.space.id, req.user.id];
   const n = (await get(`SELECT COUNT(*) AS c FROM questions WHERE ${where}`, args)).c;
   await run(`DELETE FROM question_tags WHERE question_id IN (SELECT id FROM questions WHERE ${where})`, args);
   await run(`DELETE FROM questions WHERE ${where}`, args);
@@ -393,6 +477,7 @@ app.delete('/api/questions/trash', h(async (req, res) => {
 app.post('/api/questions/:id/restore', h(async (req, res) => {
   const cur = await rowToQuestion(await get(Q_SELECT + ' WHERE q.id = ?', [req.params.id]));
   if (!cur) return res.status(404).json({ error: 'not_found' });
+  if (!(await inSpace(req.user, cur.spaceId))) return res.status(403).json({ error: 'forbidden' });
   if (req.user.role !== 'admin' && cur.authorId !== req.user.id) return res.status(403).json({ error: 'forbidden' });
   await run(`UPDATE questions SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ?`, [req.params.id]);
   res.json(await getQuestion(req.params.id));
@@ -400,6 +485,7 @@ app.post('/api/questions/:id/restore', h(async (req, res) => {
 app.delete('/api/questions/:id', h(async (req, res) => {
   const cur = await getQuestion(req.params.id);
   if (!cur) return res.status(404).json({ error: 'not_found' });
+  if (!(await inSpace(req.user, cur.spaceId))) return res.status(403).json({ error: 'forbidden' });
   if (!canTrash(req.user, cur)) return res.status(403).json({ error: 'forbidden' });
   await run(`UPDATE questions SET deleted_at = datetime('now') WHERE id = ?`, [req.params.id]);
   res.json({ ok: true, trashed: true });
@@ -413,7 +499,8 @@ app.post('/api/questions/bulk-tags', h(async (req, res) => {
   let n = 0;
   for (const id of ids) {
     const q = await getQuestion(id);
-    if (!q || (req.user.role !== 'admin' && q.authorId !== req.user.id)) continue;
+    if (!q || !(await inSpace(req.user, q.spaceId))) continue;
+    if (req.user.role !== 'admin' && q.authorId !== req.user.id) continue;
     const tags = [...new Set([...q.tags.filter(t => !remove.includes(t)), ...add])];
     await setQuestionTags(id, tags);
     await run(`UPDATE questions SET updated_at = datetime('now') WHERE id = ?`, [id]);
@@ -426,16 +513,41 @@ app.post('/api/questions/bulk-tags', h(async (req, res) => {
 app.post('/api/questions/:id/duplicate', h(async (req, res) => {
   const q = await getQuestion(req.params.id);
   if (!q) return res.status(404).json({ error: 'not_found' });
+  if (!(await inSpace(req.user, q.spaceId))) return res.status(403).json({ error: 'forbidden' });
   const info = await run(
-    'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, author_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [q.statement + ' (copie)', JSON.stringify(q.options), JSON.stringify(q.correct), q.images[0] || null, JSON.stringify(q.images), JSON.stringify(q.optionImages), JSON.stringify(q.explanationImages), q.explanation, q.lang, q.difficulty, req.user.id, statusForCreate(req.user, 'draft')]);
-  await setQuestionTags(info.lastInsertRowid, q.tags);
+    'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, author_id, status, space_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [q.statement + ' (copie)', JSON.stringify(q.options), JSON.stringify(q.correct), q.images[0] || null, JSON.stringify(q.images), JSON.stringify(q.optionImages), JSON.stringify(q.explanationImages), q.explanation, q.lang, q.difficulty, req.user.id, 'draft', q.spaceId]);
+  await setQuestionTags(info.lastInsertRowid, q.tags, q.spaceId);
   res.json(await getQuestion(info.lastInsertRowid));
+}));
+
+/* Copier des questions vers un autre espace (images réutilisées, mots-clés recréés dans l'espace cible) */
+app.post('/api/questions/copy-to-space', charterRequired, h(async (req, res) => {
+  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Boolean);
+  const target = await get('SELECT * FROM spaces WHERE id = ?', [Number(req.body?.spaceId)]);
+  if (!ids.length || !target) return res.status(400).json({ error: 'invalid' });
+  if (!(await inSpace(req.user, target.id))) return res.status(403).json({ error: 'forbidden' });
+  const status = statusForCreate(req.user, 'published', target);
+  const existing = new Set((await all('SELECT statement FROM questions WHERE space_id = ?', [target.id])).map(r => r.statement.trim().toLowerCase()));
+  let copied = 0, skipped = 0;
+  for (const id of ids) {
+    const q = await getQuestion(id);
+    if (!q || q.deletedAt || !(await inSpace(req.user, q.spaceId))) { skipped++; continue; }
+    if (req.user.role !== 'admin' && q.status !== 'published' && q.authorId !== req.user.id) { skipped++; continue; }
+    if (q.spaceId === target.id || existing.has(q.statement.trim().toLowerCase())) { skipped++; continue; }
+    const info = await run(
+      'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, author_id, status, source, origin_author, space_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [q.statement, JSON.stringify(q.options), JSON.stringify(q.correct), q.images[0] || null, JSON.stringify(q.images), JSON.stringify(q.optionImages), JSON.stringify(q.explanationImages), q.explanation, q.lang, q.difficulty, req.user.id, status, q.source === 'ai' ? 'ai' : q.source, q.authorName || null, target.id]);
+    await setQuestionTags(info.lastInsertRowid, q.tags, target.id);
+    existing.add(q.statement.trim().toLowerCase());
+    copied++;
+  }
+  res.json({ copied, skipped, status });
 }));
 
 app.post('/api/questions/check-duplicate', h(async (req, res) => {
   const { statement, excludeId } = req.body;
-  const rows = await all('SELECT id, statement FROM questions WHERE deleted_at IS NULL');
+  const rows = await all('SELECT id, statement FROM questions WHERE deleted_at IS NULL AND space_id = ?', [req.space.id]);
   const similar = rows
     .filter(r => r.id !== excludeId)
     .map(r => ({ id: r.id, statement: r.statement, score: similarity(statement || '', r.statement) }))
@@ -446,7 +558,7 @@ app.post('/api/questions/check-duplicate', h(async (req, res) => {
 
 app.get('/api/tags', h(async (req, res) => {
   res.json(await all(
-    'SELECT t.name, COUNT(q.id) AS count FROM tags t LEFT JOIN question_tags qt ON qt.tag_id = t.id LEFT JOIN questions q ON q.id = qt.question_id AND q.deleted_at IS NULL GROUP BY t.id ORDER BY t.name'));
+    'SELECT t.name, COUNT(q.id) AS count FROM tags t LEFT JOIN question_tags qt ON qt.tag_id = t.id LEFT JOIN questions q ON q.id = qt.question_id AND q.deleted_at IS NULL WHERE t.space_id = ? GROUP BY t.id ORDER BY t.name', [req.space.id]));
 }));
 
 /* ---------- Images (stockées en base — le disque de Render est éphémère) ---------- */
@@ -466,13 +578,13 @@ app.get('/images/:name', h(async (req, res) => {
 
 /* ---------- Cas cliniques ---------- */
 app.get('/api/cases', h(async (req, res) => {
-  const rows = await all('SELECT c.*, (SELECT COUNT(*) FROM questions q WHERE q.case_id = c.id) AS count FROM clinical_cases c ORDER BY c.title');
+  const rows = await all('SELECT c.*, (SELECT COUNT(*) FROM questions q WHERE q.case_id = c.id) AS count FROM clinical_cases c WHERE c.space_id = ? ORDER BY c.title', [req.space.id]);
   res.json(rows);
 }));
 app.post('/api/cases', charterRequired, h(async (req, res) => {
   const { title, intro } = req.body;
   if (!title?.trim()) return res.status(400).json({ error: 'Titre requis' });
-  const info = await run('INSERT INTO clinical_cases (title, intro) VALUES (?, ?)', [title.trim(), intro || null]);
+  const info = await run('INSERT INTO clinical_cases (title, intro, space_id) VALUES (?, ?, ?)', [title.trim(), intro || null, req.space.id]);
   res.json(await get('SELECT * FROM clinical_cases WHERE id = ?', [info.lastInsertRowid]));
 }));
 app.put('/api/cases/:id', h(async (req, res) => {
@@ -582,17 +694,17 @@ function parseFreeText(text) {
 
 app.post('/api/import/commit', charterRequired, h(async (req, res) => {
   const list = Array.isArray(req.body?.questions) ? req.body.questions : [];
-  const existing = new Set((await all('SELECT statement FROM questions')).map(r => r.statement.trim().toLowerCase()));
+  const existing = new Set((await all('SELECT statement FROM questions WHERE space_id = ?', [req.space.id])).map(r => r.statement.trim().toLowerCase()));
   let created = 0, skipped = 0;
   for (const b of list) {
     if (validateQuestion(b) || existing.has(b.statement.trim().toLowerCase())) { skipped++; continue; }
     const info = await run(
-      'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source, space_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), imagesOf(b)[0] || null, JSON.stringify(imagesOf(b)), JSON.stringify(optionImagesOf(b)), JSON.stringify(explImagesOf(b)), b.explanation || null, b.lang || 'fr',
-       [1,2,3].includes(Number(b.difficulty)) ? Number(b.difficulty) : 2, b.caseId || null, Number(b.caseOrder) || 0, req.user.id, statusForCreate(req.user, req.body?.status),
-       (b.source === 'ai' || req.body?.source === 'ai') ? 'ai' : 'import']);
+       [1,2,3].includes(Number(b.difficulty)) ? Number(b.difficulty) : 2, b.caseId || null, Number(b.caseOrder) || 0, req.user.id, statusForCreate(req.user, req.body?.status, req.space),
+       (b.source === 'ai' || req.body?.source === 'ai') ? 'ai' : 'import', req.space.id]);
     // provenance IA : mot-clé #ia ajouté automatiquement
-    await setQuestionTags(info.lastInsertRowid, (b.source === 'ai' || req.body?.source === 'ai') ? [...(b.tags || []), 'ia'] : b.tags);
+    await setQuestionTags(info.lastInsertRowid, (b.source === 'ai' || req.body?.source === 'ai') ? [...(b.tags || []), 'ia'] : b.tags, req.space.id);
     existing.add(b.statement.trim().toLowerCase());
     created++;
   }
@@ -638,6 +750,16 @@ ${source.slice(0, 60000)}
     .map(q => ({ ...q, tags: [...new Set([...(q.tags || []), ...tags, 'ia'])], difficulty: Number(q.difficulty) || Number(difficulty) || 2, lang, source: 'ai' }));
   res.json({ questions, usage: msg.usage });
 }));
+
+/* Garde d'accès : toute route /api/sessions/:id/… exige l'appartenance à l'espace de la session */
+app.use('/api/sessions/:id', async (req, res, next) => {
+  if (!/^\d+$/.test(String(req.params.id))) return next();
+  try {
+    const row = await get('SELECT space_id FROM sessions WHERE id = ?', [req.params.id]);
+    if (row && row.space_id && !(await inSpace(req.user, row.space_id))) return res.status(403).json({ error: 'forbidden' });
+    next();
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Erreur serveur' }); }
+});
 
 /* ---------- Télécommande (SSE) ---------- */
 const remoteStreams = new Map(); // sessionId -> Set(res)
@@ -923,7 +1045,7 @@ app.get('/api/p/:token/leaderboard', h(async (req, res) => {
 
 /* ---- Statistiques ---- */
 app.get('/api/stats/questions', h(async (req, res) => {
-  const rows = await all('SELECT q.id, q.statement, q.difficulty, s.asked, s.answered, s.correct FROM questions q JOIN question_stats s ON s.question_id = q.id WHERE s.answered > 0 AND q.deleted_at IS NULL ORDER BY (CAST(s.correct AS REAL) / s.answered) ASC');
+  const rows = await all('SELECT q.id, q.statement, q.difficulty, s.asked, s.answered, s.correct FROM questions q JOIN question_stats s ON s.question_id = q.id WHERE s.answered > 0 AND q.deleted_at IS NULL AND q.space_id = ? ORDER BY (CAST(s.correct AS REAL) / s.answered) ASC', [req.space.id]);
   const out = [];
   for (const r of rows) {
     const tags = (await all('SELECT t.name FROM tags t JOIN question_tags qt ON qt.tag_id = t.id WHERE qt.question_id = ?', [r.id])).map(x => x.name);
@@ -982,7 +1104,7 @@ function toGift(qs) {
 }
 async function selectForExport(req) {
   const tags = String(req.query.tags || '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
-  let qs = await allQuestions(true);
+  let qs = await allQuestions(true, req.space.id);
   if (tags.length) qs = qs.filter(q => tags.some(t => q.tags.includes(t)));
   return { qs, tags };
 }
@@ -1076,7 +1198,7 @@ function parseGift(text) {
 
 app.get('/api/collections/export', h(async (req, res) => {
   const tags = String(req.query.tags || '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
-  let qs = await allQuestions(true);
+  let qs = await allQuestions(true, req.space.id);
   if (tags.length) qs = qs.filter(q => tags.some(t => q.tags.includes(t)));
   const images = {};
   for (const q of qs) for (const nm of [...q.images, ...q.optionImages, ...q.explanationImages]) if (nm && !images[nm]) { const im = await get('SELECT mime, data FROM images WHERE name = ?', [nm]); if (im) images[nm] = { mime: im.mime, data: Buffer.from(im.data).toString('base64') }; }
@@ -1090,28 +1212,28 @@ const collUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize:
 app.post('/api/collections/import', collUpload.single('file'), h(async (req, res) => {
   let data; try { data = JSON.parse(req.file.buffer.toString('utf8')); } catch { return res.status(400).json({ error: 'invalid_json' }); }
   if (data?.format !== 'docbingo-collection' || !Array.isArray(data.questions)) return res.status(400).json({ error: 'not_a_collection' });
-  const existing = new Set((await all('SELECT statement FROM questions')).map(r => r.statement.trim().toLowerCase()));
+  const existing = new Set((await all('SELECT statement FROM questions WHERE space_id = ?', [req.space.id])).map(r => r.statement.trim().toLowerCase()));
   const caseMap = {};
-  for (const [key, c] of Object.entries(data.cases || {})) { const info = await run('INSERT INTO clinical_cases (title, intro) VALUES (?, ?)', [c.title, c.intro || null]); caseMap[key] = info.lastInsertRowid; }
+  for (const [key, c] of Object.entries(data.cases || {})) { const info = await run('INSERT INTO clinical_cases (title, intro, space_id) VALUES (?, ?, ?)', [c.title, c.intro || null, req.space.id]); caseMap[key] = info.lastInsertRowid; }
   const imgMap = {};
   for (const [name, im] of Object.entries(data.images || {})) { const nn = Date.now() + '-' + Math.round(Math.random() * 1e6) + path.extname(name); await run('INSERT INTO images (name, mime, data) VALUES (?, ?, ?)', [nn, im.mime, Buffer.from(im.data, 'base64')]); imgMap[name] = nn; }
   let created = 0, skipped = 0;
-  const status = statusForCreate(req.user, req.body?.status);
+  const status = statusForCreate(req.user, req.body?.status, req.space);
   for (const b of data.questions) {
     if (validateQuestion(b) || existing.has(b.statement.trim().toLowerCase())) { skipped++; continue; }
     const info = await run(
-      'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source, origin_author) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source, origin_author, space_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), (imagesOf(b).map(nm => imgMap[nm]).filter(Boolean))[0] || null, JSON.stringify(imagesOf(b).map(nm => imgMap[nm]).filter(Boolean)), JSON.stringify(optionImagesOf(b).map(nm => nm ? imgMap[nm] || null : null)), JSON.stringify(explImagesOf(b).map(nm => imgMap[nm]).filter(Boolean)), b.explanation || null, b.lang || 'fr',
        [1,2,3].includes(Number(b.difficulty)) ? Number(b.difficulty) : 2, b.caseKey ? caseMap[b.caseKey] || null : null, Number(b.caseOrder) || 0, req.user.id, status,
-       b.source === 'ai' ? 'ai' : 'collection', b.authorName || null]);
-    await setQuestionTags(info.lastInsertRowid, b.source === 'ai' ? [...(b.tags || []), 'ia'] : b.tags);
+       b.source === 'ai' ? 'ai' : 'collection', b.authorName || null, req.space.id]);
+    await setQuestionTags(info.lastInsertRowid, b.source === 'ai' ? [...(b.tags || []), 'ia'] : b.tags, req.space.id);
     existing.add(b.statement.trim().toLowerCase()); created++;
   }
   res.json({ created, skipped, cases: Object.keys(caseMap).length, images: Object.keys(imgMap).length });
 }));
 
 /* ---------- Sauvegarde complète / restauration (admin) ---------- */
-const BACKUP_TABLES = ['users', 'questions', 'tags', 'question_tags', 'clinical_cases', 'sessions', 'grids', 'participants', 'answers', 'question_stats', 'settings', 'remote_codes'];
+const BACKUP_TABLES = ['users', 'spaces', 'space_members', 'questions', 'tags', 'question_tags', 'clinical_cases', 'sessions', 'grids', 'participants', 'answers', 'question_stats', 'settings', 'remote_codes'];
 app.get('/api/backup', adminOnly, h(async (req, res) => {
   const out = { format: 'docbingo-backup', version: 2, exportedAt: new Date().toISOString(), tables: {}, images: [] };
   for (const t of BACKUP_TABLES) out.tables[t] = await all(`SELECT * FROM ${t}`);
@@ -1134,12 +1256,13 @@ app.post('/api/restore', adminOnly, backupUpload.single('file'), h(async (req, r
     }
   }
   for (const im of data.images || []) await run('INSERT INTO images (name, mime, data) VALUES (?, ?, ?)', [im.name, im.mime, Buffer.from(im.data, 'base64')]);
+  await ensureSpaces(); // sauvegardes antérieures à v0.14 : recrée les espaces et rattache le contenu
   res.json({ ok: true, rows, images: (data.images || []).length });
 }));
 
 /* ---------- Export ---------- */
 app.get('/api/export', h(async (req, res) => {
-  const questions = await allQuestions();
+  const questions = await allQuestions(false, req.space.id);
   res.setHeader('Content-Disposition', 'attachment; filename="docbingo-export.json"');
   res.json({ exportedAt: new Date().toISOString(), questions });
 }));
@@ -1184,8 +1307,8 @@ function shuffle(a) {
   return a;
 }
 
-async function filteredPool(params) {
-  let pool = await allQuestions(true);
+async function filteredPool(params, spaceId) {
+  let pool = await allQuestions(true, spaceId);
   const wanted = (params.tags || []).map(t => t.trim().toLowerCase()).filter(Boolean);
   if (wanted.length) {
     pool = pool.filter(q => (params.tagLogic || params.logic) === 'and'
@@ -1233,7 +1356,7 @@ function pickSessionQuestions(pool, N, difficultyMode = 'any', doShuffle = true)
 
 app.post('/api/sessions/plan', h(async (req, res) => {
   const { tags = [], logic = 'or', count, durationMin, secondsPerQuestion = 60, marking = 'correct', excludeRecent = false, participants = 20, difficultyMode = 'any' } = req.body;
-  const pool = await filteredPool({ tags, logic, excludeRecent, difficultyMode });
+  const pool = await filteredPool({ tags, logic, excludeRecent, difficultyMode }, req.space.id);
   const byDiff = { 1: pool.filter(q => q.difficulty === 1).length, 2: pool.filter(q => q.difficulty === 2).length, 3: pool.filter(q => q.difficulty === 3).length };
   const overheadPerQuestion = 15;
   const N = count || Math.max(1, Math.floor((durationMin * 60) / (secondsPerQuestion + overheadPerQuestion)));
@@ -1284,7 +1407,7 @@ async function rowToSession(row, withDetails = false) {
 }
 
 app.get('/api/sessions', h(async (req, res) => {
-  const rows = await all('SELECT * FROM sessions ORDER BY created_at DESC');
+  const rows = await all('SELECT * FROM sessions WHERE space_id = ? ORDER BY created_at DESC', [req.space.id]);
   res.json(await Promise.all(rows.map(r => rowToSession(r))));
 }));
 app.get('/api/sessions/:id', h(async (req, res) => {
@@ -1296,7 +1419,7 @@ app.post('/api/sessions', h((req, res) => createSession(req, res)));
 async function createSession(req, res) {
   const { name, params } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Nom requis' });
-  let pool = await filteredPool(params);
+  let pool = await filteredPool(params, req.space.id);
   const N = params.questionCount;
   if (pool.length < N) return res.status(400).json({ error: `Pas assez de questions : ${pool.length} disponibles pour ${N} demandées.` });
   const k = params.gridSize;
@@ -1356,8 +1479,8 @@ async function createSession(req, res) {
     gridsCells.push(cells);
   }
   const info = await run(
-    'INSERT INTO sessions (name, params, question_order, questions_snapshot, owner_id, thematic_rows) VALUES (?, ?, ?, ?, ?, ?)',
-    [name.trim(), JSON.stringify(params), JSON.stringify(chosen.map(q => q.id)), JSON.stringify(chosen), req.user?.id || null, thematicRows ? JSON.stringify(thematicRows) : null]);
+    'INSERT INTO sessions (name, params, question_order, questions_snapshot, owner_id, thematic_rows, space_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [name.trim(), JSON.stringify(params), JSON.stringify(chosen.map(q => q.id)), JSON.stringify(chosen), req.user?.id || null, thematicRows ? JSON.stringify(thematicRows) : null, req.space.id]);
   const sid = info.lastInsertRowid;
   for (let i = 0; i < gridsCells.length; i++) {
     await run('INSERT INTO grids (session_id, code, cells) VALUES (?, ?, ?)',
@@ -1398,7 +1521,7 @@ app.post('/api/sessions/:id/replace', h(async (req, res) => {
   let replacement = null;
   if (req.body?.withId) replacement = await rowToQuestion(await get('SELECT * FROM questions WHERE id = ?', [req.body.withId]));
   else {
-    const pool = (await filteredPool(params)).filter(q => !snap.some(x => x.id === q.id));
+    const pool = (await filteredPool(params, row.space_id || req.space.id)).filter(q => !snap.some(x => x.id === q.id));
     replacement = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
   }
   if (!replacement) return res.status(400).json({ error: 'Aucune question de remplacement disponible' });
@@ -1438,6 +1561,7 @@ app.post('/api/sessions/:id/state', h(async (req, res) => {
 app.post('/api/sessions/:id/duplicate', h(async (req, res) => {
   const row = await get('SELECT * FROM sessions WHERE id = ?', [req.params.id]);
   if (!row) return res.status(404).json({ error: 'not_found' });
+  if (row.space_id) req.space = await get('SELECT * FROM spaces WHERE id = ?', [row.space_id]) || req.space; // la copie reste dans l'espace de la session
   req.body = { name: row.name + ' (2)', params: JSON.parse(row.params) };
   await createSession(req, res);
 }));

@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { t, lang } from './lib/i18n.js';
-  import { api, setToken } from './lib/api.js';
+  import { api, setToken, setSpace, getSpace } from './lib/api.js';
   import Home from './pages/Home.svelte';
   import Questions from './pages/Questions.svelte';
   import QuestionForm from './pages/QuestionForm.svelte';
@@ -88,7 +88,7 @@
       setToken(r.token);
       user = r.user; localStorage.setItem('docbingo_email', email.trim());
       needLogin = false; password = '';
-      loadSettings(); checkRunning(); loadMe();
+      loadSettings(); checkRunning(); loadMe(); loadSpaces();
     } catch { loginError = true; }
   }
   async function loadMe() {
@@ -96,15 +96,33 @@
   }
   function logout() { setToken(null); localStorage.removeItem('docbingo_token'); user = null; needLogin = true; }
 
+  /* Espaces de travail : liste + espace courant ; changer d'espace recharge la page (toutes les listes en dépendent) */
+  let spaces = []; let currentSpace = null;
+  async function loadSpaces() {
+    try {
+      const r = await api.get('/api/spaces');
+      spaces = r.spaces;
+      if (!spaces.find(s => s.id === getSpace())) setSpace(r.current); // sélection mémorisée invalide → défaut serveur
+      currentSpace = getSpace() || r.current;
+    } catch {}
+  }
+  function changeSpace(id) {
+    setSpace(Number(id));
+    location.reload();
+  }
+  function spaceLabel(s) { return (s.kind === 'personal' ? '👤 ' : '🗂️ ') + (s.own ? $t('spaces.mine') : s.name); }
+
   onMount(() => {
     parseHash();
     fetch('/api/auth/mail-status').then(r => r.json()).then(d => (mailEnabled = !!d.enabled)).catch(() => {});
     loadSettings();
     checkRunning();
     loadMe();
+    loadSpaces();
     window.addEventListener('hashchange', () => { parseHash(); checkRunning(); loadMe(); });
     window.addEventListener('docbingo:settings', (e) => { settings = e.detail; applySettings(); });
     window.addEventListener('docbingo:auth', () => { needLogin = true; });
+    window.addEventListener('docbingo:spaces', loadSpaces);
     // Keep-alive : évite l'endormissement de l'hébergement gratuit tant que l'application est ouverte
     const ka = setInterval(() => fetch('/api/ping').catch(() => {}), 4 * 60 * 1000);
     return () => clearInterval(ka);
@@ -188,6 +206,11 @@
         <a href="#/sessions" class:active={['sessions','session','session-new'].includes(route.page)}>{$t('nav.sessions')}</a>
         <a href="#/stats" class:active={route.page === 'stats'}>{$t('nav.stats')}</a>
         <a href="#/settings" class:active={route.page === 'settings'}>{$t('nav.settings')}</a>
+        {#if user?.id && spaces.length > 1}
+          <select class="spacesel" title={$t('spaces.switch')} value={currentSpace} on:change={(e) => changeSpace(e.target.value)}>
+            {#each spaces as s (s.id)}<option value={s.id}>{spaceLabel(s)}</option>{/each}
+          </select>
+        {/if}
         {#if user?.id}<button class="userbtn" on:click={logout} title={(user.role === 'admin' ? $t('role.admin') : $t('role.author')) + ' — ' + $t('login.logout')}><span class="uname">{user.name}</span> ⏻ <span class="logout-label">{$t('login.logout')}</span></button>{/if}
       </nav>
     </header>
@@ -259,6 +282,7 @@
   nav a:hover:not(.active) { background: var(--soft); color: var(--soft-ink); }
   .badge { background: var(--accent-2); color: var(--accent-2-ink); border-radius: 999px; padding: 1px 7px; font-size: 11px; margin-left: 3px; }
   .userbtn { border: 1px solid var(--border); background: var(--panel); color: var(--ink-dim); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; margin-left: 6px; }
+  .spacesel { width: auto; max-width: 190px; border: 1px solid var(--border); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 6px 10px; font-size: 12.5px; font-weight: 700; cursor: pointer; margin-left: 6px; }
   .uname { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
   .burger { display: none; }
   .logout-label { display: none; }
@@ -271,6 +295,7 @@
     nav.open { display: flex; }
     nav a { padding: 12px 14px; font-size: 15px; border-radius: 8px; }
     .userbtn { margin: 6px 0 0; padding: 11px 14px; border-radius: 8px; text-align: left; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+    .spacesel { margin: 6px 0 0; padding: 11px 14px; border-radius: 8px; max-width: none; font-size: 14px; }
     .uname { max-width: 55%; }
     .logout-label { display: inline; margin-left: auto; opacity: .8; }
   }

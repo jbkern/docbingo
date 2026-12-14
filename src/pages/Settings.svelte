@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { t, lang } from '../lib/i18n.js';
-  import { api } from '../lib/api.js';
+  import { api, getSpace } from '../lib/api.js';
   import { AMBIANCES, play } from '../lib/sound.js';
 
   export let settings;
@@ -12,16 +12,18 @@
   let lastTemp = null;
   let pw = { current: '', next: '' }; let pwMsg = '';
   let restoreFile = null; let restoreConfirm = ''; let restoreBusy = false; let restoreMsg = '';
+  function hdrs() {
+    const tk = localStorage.getItem('docbingo_token'); const sp = getSpace();
+    return { ...(tk ? { 'X-DocBingo-Token': tk } : {}), ...(sp ? { 'X-DocBingo-Space': String(sp) } : {}) };
+  }
   async function dl(url, name) {
-    const tk = localStorage.getItem('docbingo_token');
-    const r = await fetch(url, { headers: tk ? { 'X-DocBingo-Token': tk } : {} });
+    const r = await fetch(url, { headers: hdrs() });
     const blob = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   }
   async function doRestore() {
     restoreBusy = true; restoreMsg = '';
     const fd = new FormData(); fd.append('file', restoreFile); fd.append('confirm', restoreConfirm);
-    const tk = localStorage.getItem('docbingo_token');
-    const r = await fetch('/api/restore', { method: 'POST', body: fd, headers: tk ? { 'X-DocBingo-Token': tk } : {} });
+    const r = await fetch('/api/restore', { method: 'POST', body: fd, headers: hdrs() });
     const d = await r.json(); restoreMsg = d.ok ? $t('settings.restored', { n: d.rows }) : (d.error || 'Erreur');
     restoreBusy = false; if (d.ok) setTimeout(() => location.reload(), 1500);
   }
@@ -29,6 +31,24 @@
   let allTags = [];
   $: isAdmin = user?.role === 'admin';
   async function loadUsers() { if (isAdmin) try { users = await api.get('/api/users'); } catch {} }
+  /* Espaces de travail (admin) */
+  let spaces = []; let newSpace = ''; let spaceMsg = ''; let openSpace = null;
+  async function loadSpaces() { if (isAdmin) try { spaces = await api.get('/api/spaces/all'); } catch {} }
+  async function createSpace() {
+    try { await api.post('/api/spaces', { name: newSpace.trim() }); newSpace = ''; loadSpaces(); window.dispatchEvent(new CustomEvent('docbingo:spaces')); } catch (e) { alert(e.message); }
+  }
+  async function saveSpace(s) {
+    try { await api.put('/api/spaces/' + s.id, { name: s.name, memberIds: s.memberIds }); spaceMsg = '✓'; setTimeout(() => (spaceMsg = ''), 1500); loadSpaces(); window.dispatchEvent(new CustomEvent('docbingo:spaces')); } catch (e) { alert(e.message); }
+  }
+  async function deleteSpace(s) {
+    if (!confirm($t('spaces.delconfirm', { n: s.name }))) return;
+    try { await api.del('/api/spaces/' + s.id); loadSpaces(); window.dispatchEvent(new CustomEvent('docbingo:spaces')); }
+    catch (e) { alert(e.message === 'not_empty' ? $t('spaces.notempty') : e.message); }
+  }
+  function toggleMember(s, uid) {
+    s.memberIds = s.memberIds.includes(uid) ? s.memberIds.filter(x => x !== uid) : [...s.memberIds, uid];
+    spaces = spaces;
+  }
   async function createUser() {
     try { const r = await api.post('/api/users', newU); lastTemp = { email: r.email, password: r.tempPassword }; newU = { email: '', name: '', role: 'author' }; loadUsers(); } catch (e) { alert(e.message); }
   }
@@ -40,21 +60,18 @@
   async function importColl() {
     if (!collFile) return; collBusy = true; collResult = null;
     const fd = new FormData(); fd.append('file', collFile);
-    const tk = localStorage.getItem('docbingo_token');
-    const r = await fetch('/api/collections/import', { method: 'POST', body: fd, headers: tk ? { 'X-DocBingo-Token': tk } : {} });
+    const r = await fetch('/api/collections/import', { method: 'POST', body: fd, headers: hdrs() });
     collResult = await r.json(); collBusy = false;
   }
-  function exportUrl() { const tk = localStorage.getItem('docbingo_token'); return '/api/collections/export?tags=' + encodeURIComponent(collTags.split(/[,\s#]+/).filter(Boolean).join(',')); }
+  function exportUrl() { return '/api/collections/export?tags=' + encodeURIComponent(collTags.split(/[,\s#]+/).filter(Boolean).join(',')); }
   async function downloadColl() {
-    const tk = localStorage.getItem('docbingo_token');
-    const r = await fetch(exportUrl(), { headers: tk ? { 'X-DocBingo-Token': tk } : {} });
+    const r = await fetch(exportUrl(), { headers: hdrs() });
     const blob = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
     a.download = 'docbingo-collection-' + (collTags.trim().replace(/[^a-z0-9]+/gi, '-') || 'complete') + '.json'; a.click();
   }
   async function downloadStd(fmt) {
-    const tk = localStorage.getItem('docbingo_token');
     const qs = collTags.trim() ? '?tags=' + encodeURIComponent(collTags.trim()) : '';
-    const r = await fetch('/api/collections/export-' + fmt + qs, { headers: tk ? { 'X-DocBingo-Token': tk } : {} });
+    const r = await fetch('/api/collections/export-' + fmt + qs, { headers: hdrs() });
     const blob = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
     a.download = 'docbingo-' + (collTags.trim().replace(/[^a-z0-9]+/gi, '-') || 'complete') + (fmt === 'gift' ? '.gift' : '-qti.zip'); a.click();
   }
@@ -62,8 +79,8 @@
   let aiEnabled = false;
   let aiKey = '';
   let aiSaved = false;
-  onMount(async () => { aiEnabled = (await api.get('/api/ai/status')).enabled; loadUsers(); try { allTags = await api.get('/api/tags'); } catch {} });
-  $: if (user) loadUsers();
+  onMount(async () => { aiEnabled = (await api.get('/api/ai/status')).enabled; loadUsers(); loadSpaces(); try { allTags = await api.get('/api/tags'); } catch {} });
+  $: if (user) { loadUsers(); loadSpaces(); }
   async function saveKey() {
     const r = await api.put('/api/ai/key', { key: aiKey });
     aiEnabled = r.enabled; aiKey = ''; aiSaved = true; setTimeout(() => (aiSaved = false), 1800);
@@ -137,6 +154,48 @@
   {#if lastTemp}
     <div class="alert ok">🔑 {$t('acct.temp', { e: lastTemp.email })} <b style="font-family:ui-monospace,monospace; font-size:16px">{lastTemp.password}</b> — {$t('acct.temphint')}</div>
   {/if}
+</div>
+
+<div class="card" style="display:flex; flex-direction:column; gap:14px; max-width:640px; margin-bottom:14px">
+  <h2>🗂️ {$t('spaces.title')}</h2>
+  <div class="muted" style="line-height:1.5">{$t('spaces.help')}</div>
+  {#each spaces.filter(s => s.kind === 'shared') as s (s.id)}
+    <div class="space-row">
+      <button class="space-head" on:click={() => (openSpace = openSpace === s.id ? null : s.id)}>
+        <b>{s.name}</b>
+        <span class="muted" style="font-size:12.5px">{$t('spaces.counts', { q: s.questions, s: s.sessions, m: s.memberIds.length })}</span>
+        <span style="margin-left:auto">{openSpace === s.id ? '▾' : '▸'}</span>
+      </button>
+      {#if openSpace === s.id}
+        <div style="padding:10px 12px; display:flex; flex-direction:column; gap:10px">
+          <div class="row" style="gap:8px">
+            <input bind:value={s.name} style="max-width:260px" />
+          </div>
+          <div>
+            <label>{$t('spaces.members')}</label>
+            <div class="row" style="gap:10px; flex-wrap:wrap">
+              {#each users.filter(u => u.active) as u}
+                <label class="row" style="gap:6px; text-transform:none; font-size:13.5px; width:auto; margin:0; cursor:pointer">
+                  <input type="checkbox" checked={s.memberIds.includes(u.id)} on:change={() => toggleMember(s, u.id)} style="width:auto" /> {u.name}{u.role === 'admin' ? ' ★' : ''}
+                </label>
+              {/each}
+            </div>
+            <div class="muted" style="margin-top:4px; font-size:12px">{$t('spaces.adminhint')}</div>
+          </div>
+          <div class="row" style="gap:8px">
+            <button class="btn small" on:click={() => saveSpace(s)}>{$t('common.save')}</button>
+            {#if !s.questions && !s.sessions}<button class="btn small danger" on:click={() => deleteSpace(s)}>🗑 {$t('spaces.delete')}</button>{/if}
+            {#if spaceMsg}<span class="muted">{spaceMsg}</span>{/if}
+          </div>
+        </div>
+      {/if}
+    </div>
+  {/each}
+  <div class="row" style="gap:8px">
+    <input placeholder={$t('spaces.newph')} bind:value={newSpace} style="max-width:260px" />
+    <button class="btn small" on:click={createSpace} disabled={!newSpace.trim()}>＋ {$t('spaces.create')}</button>
+  </div>
+  <div class="muted" style="font-size:12.5px; line-height:1.5">{$t('spaces.personalhint')}</div>
 </div>
 
 <div class="card" style="display:flex; flex-direction:column; gap:14px; max-width:640px; margin-bottom:14px">
@@ -253,6 +312,8 @@
 <style>
   .utbl { width: 100%; border-collapse: collapse; font-size: 13.5px; } .utbl th, .utbl td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--border); } .utbl th { color: var(--ink-dim); font-size: 11.5px; text-transform: uppercase; }
   .utbl tr.inactive td { opacity: .45; }
+  .space-row { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); overflow: hidden; }
+  .space-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: none; border: none; cursor: pointer; color: var(--ink); font-size: 14px; }
   .theme-opt {
     display: flex; align-items: center; gap: 14px; padding: 12px 14px;
     border: 2px solid var(--border); border-radius: var(--radius); background: var(--panel);

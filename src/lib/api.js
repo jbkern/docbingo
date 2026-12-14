@@ -1,12 +1,22 @@
 let token = localStorage.getItem('docbingo_token') || null;
 export function setToken(t) { token = t; if (t) localStorage.setItem('docbingo_token', t); }
 
+/* Espace de travail courant (v0.14) : envoyé avec chaque requête ; le serveur vérifie l'appartenance. */
+let space = Number(localStorage.getItem('docbingo_space')) || null;
+export function getSpace() { return space; }
+export function setSpace(id) {
+  space = id ? Number(id) : null;
+  if (space) localStorage.setItem('docbingo_space', String(space));
+  else localStorage.removeItem('docbingo_space');
+}
+
 async function call(method, url, body) {
   const res = await fetch(url, {
     method,
     headers: {
       ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { 'X-DocBingo-Token': token } : {})
+      ...(token ? { 'X-DocBingo-Token': token } : {}),
+      ...(space ? { 'X-DocBingo-Space': String(space) } : {})
     },
     body: body ? JSON.stringify(body) : undefined
   });

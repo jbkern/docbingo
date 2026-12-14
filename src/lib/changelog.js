@@ -2,6 +2,15 @@
    La première entrée définit aussi le numéro de version affiché dans l'application. */
 export const CHANGELOG = [
   {
+    v: '0.14', date: '2026-12-14',
+    fr: ["Espaces de travail : chaque utilisateur·trice dispose de son espace personnel (questions, sessions et mots-clés propres, publication directe) et peut être membre d'espaces partagés où plusieurs auteur·es travaillent sur une même banque — la banque actuelle devient l'espace partagé « Banque commune », rien ne change pour les contenus existants.",
+         "Sélecteur d'espace dans le menu, gestion des espaces et de leurs membres par l'admin (Réglages), et action « Copier vers… » pour copier des questions sélectionnées (images comprises) vers un autre espace."],
+    en: ['Workspaces: every user gets a personal workspace (own questions, sessions and keywords, direct publishing) and can be a member of shared workspaces where several authors work on the same bank — the current bank becomes the shared “Banque commune” workspace, nothing changes for existing content.',
+         'Workspace switcher in the menu, admin management of workspaces and their members (Settings), and a “Copy to…” action to copy selected questions (pictures included) to another workspace.'],
+    de: ['Arbeitsbereiche: Jede/r Nutzer/in erhält einen persönlichen Bereich (eigene Fragen, Sessions und Schlagwörter, direkte Veröffentlichung) und kann Mitglied gemeinsamer Bereiche sein, in denen mehrere Autor/innen an derselben Sammlung arbeiten — die bisherige Sammlung wird zum gemeinsamen Bereich «Banque commune», am bestehenden Inhalt ändert sich nichts.',
+         'Bereichswahl im Menü, Verwaltung der Bereiche und ihrer Mitglieder durch den Admin (Einstellungen) sowie «Kopieren nach…», um ausgewählte Fragen (inkl. Bilder) in einen anderen Bereich zu kopieren.']
+  },
+  {
     v: '0.13', date: '2026-12-14',
     fr: ["Bouton « 👁 Aperçu » dans le formulaire de question : relisez la question telle qu'elle apparaîtra à l'écran public, avant et après révélation de la réponse (explication et toutes les images comprises), sans lancer de session."],
     en: ['“👁 Preview” button in the question form: proofread the question exactly as it will appear on the public display, before and after the answer is revealed (explanation and all pictures included), without starting a session.'],
