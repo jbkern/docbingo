@@ -3,11 +3,14 @@
 export const CHANGELOG = [
   {
     v: '0.11', date: '2026-12-14',
-    fr: ["Jusqu'à 3 illustrations par question (JPEG/PNG) : ajout multiple dans le formulaire, affichage côte à côte sur l'écran public, empilé sur smartphone ; collections et duplication incluses.",
+    fr: ["Réponses en image : chaque proposition peut être une image (tracés ECG, radiographies…) avec légende facultative — affichée sur l'écran public, le smartphone et la console.",
+         "Jusqu'à 3 illustrations par question (JPEG/PNG) : ajout multiple dans le formulaire, affichage côte à côte sur l'écran public, empilé sur smartphone ; collections et duplication incluses.",
          "Nouveau réglage de session « Classement » : podium (3 premiers), classement complet de tou·tes les participant·es, ou aucun classement (esprit détente)."],
-    en: ['Up to 3 pictures per question (JPEG/PNG): multiple upload in the form, side-by-side on the public display, stacked on phones; collections and duplication included.',
+    en: ['Image answers: each option can be an image (ECG tracings, X-rays…) with an optional caption — shown on the public display, phones and the console.',
+         'Up to 3 pictures per question (JPEG/PNG): multiple upload in the form, side-by-side on the public display, stacked on phones; collections and duplication included.',
          'New session setting “Ranking”: podium (top 3), full ranking of all participants, or no ranking (relaxed spirit).'],
-    de: ['Bis zu 3 Abbildungen pro Frage (JPEG/PNG): Mehrfach-Upload im Formular, nebeneinander auf dem Publikumsbildschirm, gestapelt am Handy; Sammlungen und Duplizieren inbegriffen.',
+    de: ['Bild-Antworten: Jede Antwortoption kann ein Bild sein (EKG-Kurven, Röntgenbilder…) mit optionaler Beschriftung — auf Publikumsbildschirm, Handy und Konsole angezeigt.',
+         'Bis zu 3 Abbildungen pro Frage (JPEG/PNG): Mehrfach-Upload im Formular, nebeneinander auf dem Publikumsbildschirm, gestapelt am Handy; Sammlungen und Duplizieren inbegriffen.',
          'Neue Sitzungseinstellung «Rangliste»: Podest (Top 3), vollständige Rangliste aller Teilnehmenden oder keine Rangliste (entspannter Geist).']
   },
   {

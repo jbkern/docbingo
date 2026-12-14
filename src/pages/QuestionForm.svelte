@@ -5,7 +5,7 @@
 
   export let id; // 'new' or question id
 
-  let q = { statement: '', options: ['', '', '', ''], correct: [], image: null, images: [], explanation: '', tags: [], difficulty: 2, caseId: null, caseOrder: 0 };
+  let q = { statement: '', options: ['', '', '', ''], correct: [], image: null, images: [], optionImages: [null, null, null, null], explanation: '', tags: [], difficulty: 2, caseId: null, caseOrder: 0 };
   let allTags = [];
   let cases = [];
   let me = { role: 'admin' };
@@ -33,11 +33,23 @@
   function toggleCorrect(i) {
     q.correct = q.correct.includes(i) ? q.correct.filter(x => x !== i) : [...q.correct, i].sort();
   }
-  function addOption() { if (q.options.length < 5) q.options = [...q.options, '']; }
+  function addOption() { if (q.options.length < 5) { q.options = [...q.options, '']; q.optionImages = [...(q.optionImages || []), null]; } }
   function removeOption(i) {
     q.options = q.options.filter((_, x) => x !== i);
+    q.optionImages = (q.optionImages || []).filter((_, x) => x !== i);
     q.correct = q.correct.filter(c => c !== i).map(c => (c > i ? c - 1 : c));
   }
+  let optFileInput; let optTarget = -1;
+  function pickOptImage(i) { optTarget = i; optFileInput?.click(); }
+  async function onOptImage(e) {
+    const file = e.target.files?.[0];
+    if (!file || optTarget < 0) return;
+    const resized = await resizeImage(file);
+    const { filename } = await api.upload(resized);
+    const oi = [...(q.optionImages || [])]; while (oi.length < q.options.length) oi.push(null);
+    oi[optTarget] = filename; q.optionImages = oi; optTarget = -1; e.target.value = '';
+  }
+  function removeOptImage(i) { const oi = [...(q.optionImages || [])]; oi[i] = null; q.optionImages = oi; }
   function addTag(name) {
     const clean = (name || tagInput).trim().replace(/^#/, '').toLowerCase();
     if (clean && !q.tags.includes(clean)) q.tags = [...q.tags, clean];
@@ -77,9 +89,9 @@
     error = '';
     saving = true;
     try {
-      const trimmed = { ...q, options: q.options.filter(o => o.trim()), status: saveAs || (me.role === 'admin' ? 'published' : 'proposed') };
-      // remap correct indexes after removing empty options
-      const kept = q.options.map((o, i) => o.trim() ? i : null).filter(i => i !== null);
+      // une proposition est conservée si elle a un texte OU une image
+      const kept = q.options.map((o, i) => (o.trim() || q.optionImages?.[i]) ? i : null).filter(i => i !== null);
+      const trimmed = { ...q, options: kept.map(i => q.options[i].trim()), optionImages: kept.map(i => q.optionImages?.[i] || null), status: saveAs || (me.role === 'admin' ? 'published' : 'proposed') };
       trimmed.correct = q.correct.filter(c => kept.includes(c)).map(c => kept.indexOf(c));
       if (isNew) await api.post('/api/questions', trimmed);
       else await api.put('/api/questions/' + id, trimmed);
@@ -122,12 +134,23 @@
         <div class="row" style="gap:8px; flex-wrap:nowrap">
           <button class="correct-toggle" class:on={q.correct.includes(i)} title="Bonne réponse"
             on:click={() => toggleCorrect(i)}>{'ABCDE'[i]}</button>
-          <input class="grow" bind:value={q.options[i]} placeholder={$t('q.propph') + ' ' + 'ABCDE'[i]} />
+          <div class="grow">
+            <input bind:value={q.options[i]} placeholder={$t('q.propph') + ' ' + 'ABCDE'[i] + (q.optionImages?.[i] ? ' — ' + $t('q.optimgtxt') : '')} />
+            {#if q.optionImages?.[i]}
+              <div class="row" style="gap:8px; margin-top:6px; align-items:center">
+                <img src={'/images/' + q.optionImages[i]} alt="" style="height:64px; min-width:48px; max-width:160px; object-fit:contain; background:var(--soft); border-radius:6px; border:1px solid var(--border)" />
+                <button class="btn small secondary" on:click={() => removeOptImage(i)}>✕ {$t('q.removeimage')}</button>
+              </div>
+            {/if}
+          </div>
+          <button class="btn small secondary" title={$t('q.optimg')} on:click={() => pickOptImage(i)}>🖼️</button>
           {#if q.options.length > 2}
             <button class="btn small secondary" on:click={() => removeOption(i)}>✕</button>
           {/if}
         </div>
       {/each}
+      <input type="file" accept="image/*" bind:this={optFileInput} on:change={onOptImage} style="display:none" />
+      <div class="muted" style="font-size:12px">{$t('q.optimghint')}</div>
     </div>
     <div class="row" style="margin-top:10px; justify-content:space-between">
       {#if q.options.length < 5}

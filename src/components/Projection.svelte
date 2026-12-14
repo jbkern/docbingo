@@ -44,7 +44,11 @@
         <div class="props" class:many={q.options.length > 4}>
           {#each q.options as opt, i}
             <div class="prop" class:good={phase === 'revealed' && q.correct.includes(i)} class:bad={phase === 'revealed' && !q.correct.includes(i)}>
-              <span class="letter">{'ABCDE'[i]}</span><span style="flex:1">{opt}</span>
+              <span class="letter">{'ABCDE'[i]}</span>
+              <span style="flex:1">
+                {#if q.optionImages?.[i]}<img class="opt-img" src={'/images/' + q.optionImages[i]} alt={'ABCDE'[i]} />{/if}
+                {#if opt}<span style="display:block">{opt}</span>{/if}
+              </span>
               {#if phase === 'revealed' && dist && dist.total}
                 <span class="dpct"><span class="dbarp" style="width:{Math.round(100 * (dist.counts['ABCDE'[i]] || 0) / dist.total)}%"></span><span>{Math.round(100 * (dist.counts['ABCDE'[i]] || 0) / dist.total)} %</span></span>
               {/if}
@@ -99,6 +103,7 @@
 {/if}
 
 <style>
+  .opt-img { display: block; max-height: 150px; max-width: 100%; border-radius: 8px; margin-bottom: 4px; background: #fff; }
   .q-imgs { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
   .q-imgs.n2 .q-img, .q-imgs.n3 .q-img { max-width: calc(50% - 5px); }
   .q-imgs.n3 .q-img { max-width: calc(33.5% - 7px); }

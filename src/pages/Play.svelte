@@ -451,7 +451,8 @@
           <div style="display:flex; flex-direction:column; gap:7px">
             {#each q.options as opt, i}
               <div class="c-prop" class:iscorrect={q.correct.includes(i)}>
-                <span class="letter">{'ABCDE'[i]}</span><span style="flex:1">{opt}</span>
+                <span class="letter">{'ABCDE'[i]}</span>
+                <span style="flex:1">{#if q.optionImages?.[i]}<img src={'/images/' + q.optionImages[i]} alt="" style="display:block; max-height:72px; border-radius:6px; margin-bottom:{opt ? '3px' : '0'}" />{/if}{opt}</span>
                 {#if q.correct.includes(i)}<span style="color:var(--ok); font-weight:800; font-size:12px">✓ {$t('pres.goodanswer')}</span>{/if}
               </div>
             {/each}

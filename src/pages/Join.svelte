@@ -172,7 +172,11 @@
             <button class="opt" class:sel={myAnswer.includes('ABCDE'[i])}
               class:good={q.correct && q.correct.includes(i)} class:bad={q.correct && !q.correct.includes(i) && myAnswer.includes('ABCDE'[i])}
               disabled={!canAnswer} on:click={() => pick(i)}>
-              <span class="l">{'ABCDE'[i]}</span><span>{opt}</span>
+              <span class="l">{'ABCDE'[i]}</span>
+              <span style="flex:1">
+                {#if q.optionImages?.[i]}<img src={'/images/' + q.optionImages[i]} alt={'ABCDE'[i]} style="display:block; width:100%; max-height:160px; object-fit:contain; border-radius:8px; background:#fff; margin-bottom:{opt ? '4px' : '0'}" />{/if}
+                {#if opt}{opt}{/if}
+              </span>
               {#if dist && dist.total}<span class="pct">{Math.round(100 * (dist.counts['ABCDE'[i]] || 0) / dist.total)} %</span>{/if}
             </button>
           {/each}
