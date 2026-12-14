@@ -80,6 +80,9 @@
             <div class="step s{i}"><div style="font-size:34px">{['🥇', '🥈', '🥉'][i]}</div><div style="font-weight:800; font-size:22px">{p.name}</div><div style="color:var(--proj-dim)">{p.score} pts</div></div>
           {/each}
         </div>
+        {#if st.leaderboard.length > 3}
+          <div style="color:var(--proj-dim); font-size:15px; margin-top:10px; max-width:80%; line-height:1.7">{st.leaderboard.slice(3).map((p, i) => (i + 4) + '. ' + p.name + ' (' + p.score + ')').join(' · ')}</div>
+        {/if}
       {/if}
     </div>
   </div>

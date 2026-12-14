@@ -26,6 +26,7 @@ const fr = {
   'settings.fullbackup': 'Sauvegarde complète', 'settings.backuphint': 'La sauvegarde complète contient tout (questions, images, sessions, comptes, statistiques). Une sauvegarde chiffrée est en outre réalisée automatiquement chaque semaine et conservée 90 jours (voir le guide, § 11).',
   'settings.restore': 'Restaurer une sauvegarde complète…', 'settings.restorewarn': 'La restauration REMPLACE toutes les données actuelles par celles du fichier. Tapez RESTAURER pour confirmer.', 'settings.restorebtn': 'Restaurer', 'settings.restored': 'Restauration terminée ({n} enregistrements). Rechargement…',
 
+  'snew.ranking': 'Classement', 'rank.podium': 'Podium (3 premiers)', 'rank.full': 'Classement complet', 'rank.none': 'Aucun classement', 'rank.podium.desc': 'À la fin de la session : podium 🥇🥈🥉 et aperçu des places 4 à 10 (participation smartphone ; 100 pts par bonne réponse + bonus de rapidité).', 'rank.full.desc': 'À la fin : podium puis classement complet de tou·tes les participant·es, à l\'écran et sur l\'écran public.', 'rank.none.desc': 'Aucun score affiché — esprit détente : seuls les bingos sont annoncés.',
   'snew.participation': 'Participation', 'part.mixed': 'Papier + smartphone', 'part.paper': 'Papier uniquement', 'part.digital': 'Smartphone uniquement',
   'part.mixed.desc': 'Grilles imprimées ET code de session pour smartphone : chacun choisit. Les bingos papier se vérifient par code de grille, les bingos smartphone sont automatiques.',
   'part.paper.desc': 'Pas de code de session ni de participation numérique : grilles imprimées, vérification des bingos par code de grille.',
@@ -243,6 +244,7 @@ const en = {
   'settings.fullbackup': 'Full backup', 'settings.backuphint': 'The full backup contains everything (questions, images, sessions, accounts, statistics). An encrypted backup is also made automatically every week and kept for 90 days (see guide § 11).',
   'settings.restore': 'Restore a full backup…', 'settings.restorewarn': 'Restoring REPLACES all current data with the file contents. Type RESTAURER to confirm.', 'settings.restorebtn': 'Restore', 'settings.restored': 'Restore done ({n} records). Reloading…',
 
+  'snew.ranking': 'Ranking', 'rank.podium': 'Podium (top 3)', 'rank.full': 'Full ranking', 'rank.none': 'No ranking', 'rank.podium.desc': 'At the end of the session: 🥇🥈🥉 podium and a glimpse of places 4–10 (smartphone participation; 100 pts per correct answer + speed bonus).', 'rank.full.desc': 'At the end: podium then the full ranking of all participants, on screen and on the public display.', 'rank.none.desc': 'No scores shown — relaxed spirit: only bingos are announced.',
   'snew.participation': 'Participation', 'part.mixed': 'Paper + phone', 'part.paper': 'Paper only', 'part.digital': 'Phone only',
   'part.mixed.desc': 'Printed cards AND a session code for phones: everyone chooses. Paper bingos are checked by card code, phone bingos are automatic.',
   'part.paper.desc': 'No session code, no digital participation: printed cards, bingo check by card code.',
@@ -453,6 +455,7 @@ const de = {
   'settings.fullbackup': 'Vollständige Sicherung', 'settings.backuphint': 'Die vollständige Sicherung enthält alles (Fragen, Bilder, Sitzungen, Konten, Statistiken). Zusätzlich wird wöchentlich automatisch eine verschlüsselte Sicherung erstellt und 90 Tage aufbewahrt (siehe Handbuch § 11).',
   'settings.restore': 'Vollständige Sicherung wiederherstellen…', 'settings.restorewarn': 'Die Wiederherstellung ERSETZT alle aktuellen Daten durch die Datei. Geben Sie RESTAURER ein, um zu bestätigen.', 'settings.restorebtn': 'Wiederherstellen', 'settings.restored': 'Wiederherstellung abgeschlossen ({n} Datensätze). Neu laden…',
 
+  'snew.ranking': 'Rangliste', 'rank.podium': 'Podest (Top 3)', 'rank.full': 'Vollständige Rangliste', 'rank.none': 'Keine Rangliste', 'rank.podium.desc': 'Am Ende der Sitzung: 🥇🥈🥉-Podest und Blick auf die Plätze 4–10 (Smartphone-Teilnahme; 100 Punkte pro richtiger Antwort + Schnelligkeitsbonus).', 'rank.full.desc': 'Am Ende: Podest und vollständige Rangliste aller Teilnehmenden, am Bildschirm und auf dem Publikumsbildschirm.', 'rank.none.desc': 'Keine Punkte sichtbar — entspannter Geist: nur Bingos werden angekündigt.',
   'snew.participation': 'Teilnahme', 'part.mixed': 'Papier + Smartphone', 'part.paper': 'Nur Papier', 'part.digital': 'Nur Smartphone',
   'part.mixed.desc': 'Gedruckte Karten UND Sitzungscode für Smartphones: jede/r wählt. Papier-Bingos werden per Kartencode geprüft, Smartphone-Bingos automatisch.',
   'part.paper.desc': 'Kein Sitzungscode, keine digitale Teilnahme: gedruckte Karten, Bingo-Prüfung per Kartencode.',

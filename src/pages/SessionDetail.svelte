@@ -106,6 +106,7 @@
       <div class="kv"><span>{$t('sdetail.grid')}</span><b>{s.params.gridSize}×{s.params.gridSize}</b></div>
       <div class="kv"><span>{$t('snew.participation')}</span><b>{$t('part.' + (s.params.participation || 'mixed'))}</b></div>
       <div class="kv"><span>{$t('sdetail.marking')}</span><b>{s.params.marking === 'correct' ? $t('mark.correct') : $t('mark.luck')}</b></div>
+      {#if (s.params.participation || 'mixed') !== 'paper'}<div class="kv"><span>{$t('snew.ranking')}</span><b>{$t('rank.' + (s.params.ranking || 'podium'))}</b></div>{/if}
       <div class="kv"><span>{$t('sdetail.selection')}</span><b>{s.params.tags?.length ? s.params.tags.map(x => '#' + x).join(' ') : $t('sessions.random')}</b></div>
       {#if s.state?.winners?.length}
         <div class="kv"><span>{$t('sdetail.winners')}</span><b>🏆 {s.state.winners.map(w => w.code).join(', ')}</b></div>

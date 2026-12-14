@@ -202,7 +202,7 @@
   function broadcast(eventName) {
     channel?.send({
       type: 'state',
-      st: { idx, phase, secondsLeft, paused, winners, announceCode: announce?.code || null, announceName: announce?.name || null, slide, dist: phase === 'revealed' ? dist : null, bonus, participants: participants.length, joinCode, leaderboard: phase === 'done' ? leaderboard.slice(0, 5) : null },
+      st: { idx, phase, secondsLeft, paused, winners, announceCode: announce?.code || null, announceName: announce?.name || null, slide, dist: phase === 'revealed' ? dist : null, bonus, participants: participants.length, joinCode, leaderboard: phase === 'done' && (s.params.ranking || 'podium') !== 'none' ? leaderboard.slice(0, s.params.ranking === 'full' ? 20 : 5) : null },
       event: eventName || null
     });
   }
@@ -386,13 +386,17 @@
       {:else}
         <div class="dim" style="margin:20px 0; font-size:17px; line-height:1.6">{$t('play.nowinner')}</div>
       {/if}
-      {#if leaderboard.length}
+      {#if leaderboard.length && (s.params.ranking || 'podium') !== 'none'}
         <div class="podium">
           {#each leaderboard.slice(0, 3) as p, i}
             <div class="step s{i}"><div class="medal">{['🥇', '🥈', '🥉'][i]}</div><div class="pname">{p.name}</div><div class="pscore">{p.score} pts · {p.correct}/{p.answered}</div></div>
           {/each}
         </div>
-        {#if leaderboard.length > 3}
+        {#if s.params.ranking === 'full' && leaderboard.length > 3}
+          <div class="fullrank">
+            {#each leaderboard.slice(3) as p, i}<div><b>{i + 4}.</b> {p.name} <span class="dim">{p.score} pts · {p.correct}/{p.answered}</span></div>{/each}
+          </div>
+        {:else if leaderboard.length > 3}
           <div class="dim" style="font-size:14px; margin-top:8px">{leaderboard.slice(3, 10).map((p, i) => (i + 4) + '. ' + p.name + ' (' + p.score + ')').join(' · ')}</div>
         {/if}
       {/if}
@@ -691,6 +695,7 @@
   .joinbox { margin: 0 auto 26px; background: color-mix(in srgb, var(--proj-panel) 70%, var(--proj-bg)); border: 1.5px dashed var(--proj-dim); border-radius: 16px; padding: 14px 26px; display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
   .joinurl { font-family: ui-monospace, monospace; font-size: 15px; color: var(--proj-ink); }
   .joincode { font-size: 46px; font-weight: 800; letter-spacing: .25em; color: var(--proj-accent); }
+  .fullrank { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 18px; max-width: 640px; margin: 10px auto 0; text-align: left; font-size: 14.5px; max-height: 26vh; overflow: auto; }
   .podium { display: flex; justify-content: center; align-items: flex-end; gap: 14px; margin: 22px 0 6px; }
   .step { background: color-mix(in srgb, var(--proj-panel) 80%, var(--proj-bg)); border-radius: 12px 12px 4px 4px; padding: 14px 18px 10px; min-width: 150px; }
   .step.s0 { order: 2; padding-top: 26px; border-top: 4px solid #e9b949; } .step.s1 { order: 1; border-top: 4px solid #b8c0cc; } .step.s2 { order: 3; border-top: 4px solid #c9803a; }

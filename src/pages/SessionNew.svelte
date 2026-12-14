@@ -15,6 +15,7 @@
   let participants = 20;
   let marking = 'correct';
   let afterBingoDefault = 'continue';
+  let ranking = 'podium';       // podium (3 premiers) | full (classement complet) | none (aucun)
   let excludeRecent = false;
   let gridSize = 0;               // 0 = auto (recommended)
   let notes = '';
@@ -68,7 +69,7 @@
         params: {
           mode, tags: mode === 'theme' ? tags : [], tagLogic,
           questionCount: plan.questionCount, secondsPerQuestion,
-          participants, gridSize: effectiveGrid, marking, afterBingoDefault,
+          participants, gridSize: effectiveGrid, marking, afterBingoDefault, ranking,
           excludeRecent, reservePct: 10, notes: notes.trim() || null, sounds, animations, difficultyMode,
           spaced, thematic: thematic && thematicTags.length === effectiveGrid, thematicTags: thematic ? thematicTags : [], participation
         }
@@ -192,6 +193,18 @@
         <button class="btn small" class:secondary={afterBingoDefault !== 'stop'} on:click={() => (afterBingoDefault = 'stop')}>{$t('snew.stop')}</button>
       </div>
     </div>
+
+    {#if participation !== 'paper'}
+      <div>
+        <label>{$t('snew.ranking')}</label>
+        <div class="row" style="gap:8px; flex-wrap:wrap">
+          <button class="btn small" class:secondary={ranking !== 'podium'} on:click={() => (ranking = 'podium')}>🥇 {$t('rank.podium')}</button>
+          <button class="btn small" class:secondary={ranking !== 'full'} on:click={() => (ranking = 'full')}>📋 {$t('rank.full')}</button>
+          <button class="btn small" class:secondary={ranking !== 'none'} on:click={() => (ranking = 'none')}>🚫 {$t('rank.none')}</button>
+        </div>
+        <div class="muted" style="margin-top:6px">{$t('rank.' + ranking + '.desc')}</div>
+      </div>
+    {/if}
 
     <div>
       <label>{$t('snew.gridsize')}</label>
