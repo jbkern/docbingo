@@ -6,6 +6,7 @@
   import { play as playSound } from '../lib/sound.js';
   import Projection from '../components/Projection.svelte';
   import Qr from '../components/Qr.svelte';
+  import { zoomable } from '../lib/zoom.js';
   import Slide from '../components/Slide.svelte';
 
   export let sessionId;
@@ -447,19 +448,19 @@
         <div class="card">
           <div class="panel-title">📌 {$t('pres.current')} — n° {idx + 1} {#if phase === 'revealed'}<span class="tag" style="background:var(--ok);color:var(--ok-ink)">{$t('play.revealed')}</span>{/if}</div>
           <div style="font-weight:700; font-size:16.5px; line-height:1.4; margin-bottom:12px">{q.statement}</div>
-          {#if q.images?.length}<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px">{#each q.images as im (im)}<img src={'/images/' + im} alt="" style="max-height:120px; border-radius:8px" />{/each}</div>{/if}
+          {#if q.images?.length}<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px">{#each q.images as im (im)}<img use:zoomable src={'/images/' + im} alt="" style="max-height:120px; border-radius:8px" />{/each}</div>{/if}
           <div style="display:flex; flex-direction:column; gap:7px">
             {#each q.options as opt, i}
               <div class="c-prop" class:iscorrect={q.correct.includes(i)}>
                 <span class="letter">{'ABCDE'[i]}</span>
-                <span style="flex:1">{#if q.optionImages?.[i]}<img src={'/images/' + q.optionImages[i]} alt="" style="display:block; max-height:72px; border-radius:6px; margin-bottom:{opt ? '3px' : '0'}" />{/if}{opt}</span>
+                <span style="flex:1">{#if q.optionImages?.[i]}<img use:zoomable src={'/images/' + q.optionImages[i]} alt="" style="display:block; max-height:72px; border-radius:6px; margin-bottom:{opt ? '3px' : '0'}" />{/if}{opt}</span>
                 {#if q.correct.includes(i)}<span style="color:var(--ok); font-weight:800; font-size:12px">✓ {$t('pres.goodanswer')}</span>{/if}
               </div>
             {/each}
           </div>
           {#if q.explanation || q.explanationImages?.length}
             <div class="c-explain">💡 {q.explanation || ''}
-              {#if q.explanationImages?.length}<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px">{#each q.explanationImages as im (im)}<img src={'/images/' + im} alt="" style="max-height:90px; border-radius:6px" />{/each}</div>{/if}
+              {#if q.explanationImages?.length}<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px">{#each q.explanationImages as im (im)}<img use:zoomable src={'/images/' + im} alt="" style="max-height:90px; border-radius:6px" />{/each}</div>{/if}
             </div>
           {/if}
           {#if hasParticipants}

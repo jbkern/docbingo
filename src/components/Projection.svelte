@@ -1,5 +1,6 @@
 <script>
   import { t } from '../lib/i18n.js';
+  import { zoomable } from '../lib/zoom.js';
   import Qr from './Qr.svelte';
   export let s;             // session (with questions)
   export let idx = 0;       // current question index
@@ -40,13 +41,13 @@
 
       <div class="q-col">
         <div class="q-text">{q.statement}</div>
-        {#if q.images?.length}<div class="q-imgs n{q.images.length}">{#each q.images as im (im)}<img class="q-img" src={'/images/' + im} alt="" />{/each}</div>{/if}
+        {#if q.images?.length}<div class="q-imgs n{q.images.length}">{#each q.images as im (im)}<img class="q-img" use:zoomable src={'/images/' + im} alt="" />{/each}</div>{/if}
         <div class="props" class:many={q.options.length > 4}>
           {#each q.options as opt, i}
             <div class="prop" class:good={phase === 'revealed' && q.correct.includes(i)} class:bad={phase === 'revealed' && !q.correct.includes(i)}>
               <span class="letter">{'ABCDE'[i]}</span>
               <span style="flex:1">
-                {#if q.optionImages?.[i]}<img class="opt-img" src={'/images/' + q.optionImages[i]} alt={'ABCDE'[i]} />{/if}
+                {#if q.optionImages?.[i]}<img class="opt-img" use:zoomable src={'/images/' + q.optionImages[i]} alt={'ABCDE'[i]} />{/if}
                 {#if opt}<span style="display:block">{opt}</span>{/if}
               </span>
               {#if phase === 'revealed' && dist && dist.total}
@@ -59,7 +60,7 @@
           <div class="explain">
             <b>{$t('play.answer')} : {correctLetters}.</b>
             {#if q.explanation}&nbsp;{q.explanation}{/if}
-            {#if q.explanationImages?.length}<div class="q-imgs n{q.explanationImages.length}" style="margin-top:8px">{#each q.explanationImages as im (im)}<img class="q-img" src={'/images/' + im} alt="" />{/each}</div>{/if}
+            {#if q.explanationImages?.length}<div class="q-imgs n{q.explanationImages.length}" style="margin-top:8px">{#each q.explanationImages as im (im)}<img class="q-img" use:zoomable src={'/images/' + im} alt="" />{/each}</div>{/if}
           </div>
         {/if}
       </div>

@@ -4,11 +4,14 @@ export const CHANGELOG = [
   {
     v: '0.14', date: '2026-12-14',
     fr: ["Espaces de travail : chaque utilisateur·trice dispose de son espace personnel (questions, sessions et mots-clés propres, publication directe) et peut être membre d'espaces partagés où plusieurs auteur·es travaillent sur une même banque — la banque actuelle devient l'espace partagé « Banque commune », rien ne change pour les contenus existants.",
-         "Sélecteur d'espace dans le menu, gestion des espaces et de leurs membres par l'admin (Réglages), et action « Copier vers… » pour copier des questions sélectionnées (images comprises) vers un autre espace."],
+         "Sélecteur d'espace dans le menu, gestion des espaces et de leurs membres par l'admin (Réglages), et action « Copier vers… » pour copier des questions sélectionnées (images comprises) vers un autre espace.",
+         "Toutes les illustrations (énoncé, réponses en image, explication) s'agrandissent en plein écran d'un clic ou d'une touche — sur l'écran public, les smartphones, la console et l'aperçu ; un nouveau clic (ou Échap) referme."],
     en: ['Workspaces: every user gets a personal workspace (own questions, sessions and keywords, direct publishing) and can be a member of shared workspaces where several authors work on the same bank — the current bank becomes the shared “Banque commune” workspace, nothing changes for existing content.',
-         'Workspace switcher in the menu, admin management of workspaces and their members (Settings), and a “Copy to…” action to copy selected questions (pictures included) to another workspace.'],
+         'Workspace switcher in the menu, admin management of workspaces and their members (Settings), and a “Copy to…” action to copy selected questions (pictures included) to another workspace.',
+         'Every picture (statement, image answers, explanation) enlarges to full screen with a click or tap — on the public display, phones, console and preview; click again (or Esc) to close.'],
     de: ['Arbeitsbereiche: Jede/r Nutzer/in erhält einen persönlichen Bereich (eigene Fragen, Sessions und Schlagwörter, direkte Veröffentlichung) und kann Mitglied gemeinsamer Bereiche sein, in denen mehrere Autor/innen an derselben Sammlung arbeiten — die bisherige Sammlung wird zum gemeinsamen Bereich «Banque commune», am bestehenden Inhalt ändert sich nichts.',
-         'Bereichswahl im Menü, Verwaltung der Bereiche und ihrer Mitglieder durch den Admin (Einstellungen) sowie «Kopieren nach…», um ausgewählte Fragen (inkl. Bilder) in einen anderen Bereich zu kopieren.']
+         'Bereichswahl im Menü, Verwaltung der Bereiche und ihrer Mitglieder durch den Admin (Einstellungen) sowie «Kopieren nach…», um ausgewählte Fragen (inkl. Bilder) in einen anderen Bereich zu kopieren.',
+         'Jedes Bild (Frage, Bild-Antworten, Erklärung) lässt sich per Klick oder Tipp bildschirmfüllend vergrössern — auf Publikumsbildschirm, Handys, Konsole und Vorschau; erneuter Klick (oder Esc) schliesst.']
   },
   {
     v: '0.13', date: '2026-12-14',

@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { t } from '../lib/i18n.js';
   import InstallHint from '../lib/InstallHint.svelte';
+  import { zoomable } from '../lib/zoom.js';
 
   export let codeParam = null;
   // #/join/CODE ou #/join/CODE?g=G-014 (QR imprimé sur une grille papier)
@@ -166,7 +167,7 @@
           {#if live.phase === 'question' && !isBonus}<span class="timer" class:warn={secondsLeft <= 10}>⏱ {secondsLeft}</span>{/if}
         </div>
         <div class="stmt">{q.statement}</div>
-        {#if q.images?.length}<div style="display:flex; flex-direction:column; gap:8px; margin:8px 0">{#each q.images as im (im)}<img src={'/images/' + im} alt="" style="width:100%; border-radius:10px" />{/each}</div>{/if}
+        {#if q.images?.length}<div style="display:flex; flex-direction:column; gap:8px; margin:8px 0">{#each q.images as im (im)}<img use:zoomable src={'/images/' + im} alt="" style="width:100%; border-radius:10px" />{/each}</div>{/if}
         <div class="opts">
           {#each q.options as opt, i}
             <button class="opt" class:sel={myAnswer.includes('ABCDE'[i])}
@@ -174,7 +175,7 @@
               disabled={!canAnswer} on:click={() => pick(i)}>
               <span class="l">{'ABCDE'[i]}</span>
               <span style="flex:1">
-                {#if q.optionImages?.[i]}<img src={'/images/' + q.optionImages[i]} alt={'ABCDE'[i]} style="display:block; width:100%; max-height:160px; object-fit:contain; border-radius:8px; background:#fff; margin-bottom:{opt ? '4px' : '0'}" />{/if}
+                {#if q.optionImages?.[i]}<img use:zoomable src={'/images/' + q.optionImages[i]} alt={'ABCDE'[i]} style="display:block; width:100%; max-height:160px; object-fit:contain; border-radius:8px; background:#fff; margin-bottom:{opt ? '4px' : '0'}" />{/if}
                 {#if opt}{opt}{/if}
               </span>
               {#if dist && dist.total}<span class="pct">{Math.round(100 * (dist.counts['ABCDE'[i]] || 0) / dist.total)} %</span>{/if}
@@ -193,7 +194,7 @@
           <div class="alert warn" style="margin-top:10px">{$t('join.noanswer')}</div>
         {/if}
         {#if q.explanation}<div class="muted" style="margin-top:8px; font-size:13.5px">💡 {q.explanation}</div>{/if}
-        {#if q.explanationImages?.length}<div style="display:flex; flex-direction:column; gap:8px; margin-top:8px">{#each q.explanationImages as im (im)}<img src={'/images/' + im} alt="" style="width:100%; border-radius:10px" />{/each}</div>{/if}
+        {#if q.explanationImages?.length}<div style="display:flex; flex-direction:column; gap:8px; margin-top:8px">{#each q.explanationImages as im (im)}<img use:zoomable src={'/images/' + im} alt="" style="width:100%; border-radius:10px" />{/each}</div>{/if}
       </div>
     {:else}
       <div class="box" style="text-align:center; padding:26px"><div class="muted">{$t('join.waiting')}</div></div>

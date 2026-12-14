@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { t } from '../lib/i18n.js';
   import { api, resizeImage } from '../lib/api.js';
+  import { zoomable } from '../lib/zoom.js';
 
   export let id; // 'new' or question id
 
@@ -287,13 +288,13 @@
       <div class="pv-head"><span>👁 {$t('q.preview')} — {$t('q.previewhint')}</span><button class="btn small secondary" on:click={() => (preview = false)}>✕ {$t('common.close')}</button></div>
       <div class="pv-screen">
         <div class="pv-statement">{q.statement}</div>
-        {#if q.images?.length}<div class="pv-imgs">{#each q.images as im (im)}<img src={'/images/' + im} alt="" />{/each}</div>{/if}
+        {#if q.images?.length}<div class="pv-imgs">{#each q.images as im (im)}<img use:zoomable src={'/images/' + im} alt="" />{/each}</div>{/if}
         <div class="pv-props">
           {#each pOptions as o}
             <div class="pv-prop" class:pv-good={previewRevealed && q.correct.includes(o.i)} class:pv-bad={previewRevealed && !q.correct.includes(o.i)}>
               <span class="pv-letter">{'ABCDE'[o.i]}</span>
               <span style="flex:1">
-                {#if o.img}<img class="pv-optimg" src={'/images/' + o.img} alt="" />{/if}
+                {#if o.img}<img class="pv-optimg" use:zoomable src={'/images/' + o.img} alt="" />{/if}
                 {#if o.text.trim()}<span style="display:block">{o.text}</span>{/if}
               </span>
             </div>
@@ -303,7 +304,7 @@
           <div class="pv-explain">
             <b>{$t('play.answer')} : {q.correct.filter(c => pOptions.some(o => o.i === c)).map(c => 'ABCDE'[c]).join(' + ') || '—'}.</b>
             {#if q.explanation}&nbsp;{q.explanation}{/if}
-            {#if q.explanationImages?.length}<div class="pv-imgs" style="margin-top:8px">{#each q.explanationImages as im (im)}<img src={'/images/' + im} alt="" />{/each}</div>{/if}
+            {#if q.explanationImages?.length}<div class="pv-imgs" style="margin-top:8px">{#each q.explanationImages as im (im)}<img use:zoomable src={'/images/' + im} alt="" />{/each}</div>{/if}
           </div>
         {/if}
       </div>
