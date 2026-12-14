@@ -169,6 +169,48 @@ function drawGrid(page, grid, session, yBase, { bold, font, L, joinUrl, xmas }) 
   page.drawText(L.footerRight, { x: W - margin - font.widthOfTextAtSize(L.footerRight, 8), y: yBase + 18, size: 8, font, color: GREY });
 }
 
+
+/* ---------- Affiche A4 « Rejoignez la session » : grand QR code + code de session ---------- */
+const POSTER_I18N = {
+  fr: { join: 'Rejoignez la session', scan: 'Scannez le QR code avec votre smartphone', or: 'ou rendez-vous sur', code: 'Code de session', steps: ['1. Scannez (ou saisissez le code)', '2. Entrez votre prénom ou un pseudonyme', '3. Répondez — votre grille se coche toute seule'], late: 'Arrivé·e en retard ? Vous pouvez rejoindre à tout moment, même en cours de partie.' },
+  en: { join: 'Join the session', scan: 'Scan the QR code with your smartphone', or: 'or go to', code: 'Session code', steps: ['1. Scan (or type the code)', '2. Enter your first name or a nickname', '3. Answer — your card ticks itself'], late: 'Arriving late? You can join at any time, even mid-game.' },
+  de: { join: 'Treten Sie der Sitzung bei', scan: 'Scannen Sie den QR-Code mit Ihrem Smartphone', or: 'oder öffnen Sie', code: 'Sitzungscode', steps: ['1. Scannen (oder Code eingeben)', '2. Vornamen oder Pseudonym eingeben', '3. Antworten — die Karte hakt sich selbst ab'], late: 'Zu spät? Beitritt ist jederzeit möglich, auch während des Spiels.' }
+};
+export async function generateJoinPosterPdf(session, joinCode, joinUrl, lang = 'fr', theme = 'suisse') {
+  const doc = await PDFDocument.create();
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const L = POSTER_I18N[lang] || POSTER_I18N.fr;
+  const xmas = theme === 'noel';
+  const ACC = xmas ? XMAS.green : INK, ACC2 = xmas ? XMAS.red : RED;
+  const page = doc.addPage([A4.w, A4.h]);
+  const W = A4.w, H = A4.h;
+  if (xmas) drawXmasDecor(page, 0, W, H);
+  const center = (txt, y, size, f, color) => page.drawText(txt, { x: (W - f.widthOfTextAtSize(txt, size)) / 2, y, size, font: f, color });
+  // En-tête
+  center('DocBingo', H - 80, 34, bold, ACC);
+  const name = session.name.length > 48 ? session.name.slice(0, 48) + '…' : session.name;
+  center(name, H - 112, 15, font, GREY);
+  center(L.join, H - 160, 26, bold, ACC2);
+  // QR géant centré
+  const qr = QRCode.create(joinUrl, { errorCorrectionLevel: 'M' });
+  const n = qr.modules.size, data = qr.modules.data;
+  const px = Math.floor(330 / n); const qs = n * px;
+  const qx = (W - qs) / 2, qy = H - 220 - qs;
+  page.drawRectangle({ x: qx - 14, y: qy - 14, width: qs + 28, height: qs + 28, color: rgb(1, 1, 1), borderColor: ACC, borderWidth: 2 });
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (data[r * n + c]) page.drawRectangle({ x: qx + c * px, y: qy + (n - 1 - r) * px, width: px, height: px, color: INK });
+  center(L.scan, qy - 34, 13, font, GREY);
+  // Code de session très grand
+  center(L.code, qy - 78, 12, bold, GREY);
+  center(joinCode, qy - 128, 52, bold, ACC2);
+  center(L.or + '  ' + joinUrl.replace(/^https?:\/\//, '').split('#')[0] + '#/join', qy - 152, 12, font, GREY);
+  // Étapes + retardataires
+  let y = 118;
+  for (const st of L.steps) { center(st, y, 12.5, font, INK); y -= 20; }
+  center(L.late, 44, 11, font, GREY);
+  return doc.save();
+}
+
 /* ---------- Fiche de synthèse de session (questions, réponses, explications, résultats) ---------- */
 const SUMMARY_I18N = {
   fr: { title: 'Synthèse de session', questions: 'questions', participants: 'participants', winners: 'Bingos', answer: 'Réponse', rate: 'réussite', podium: 'Podium', noData: '—', page: 'page' },

@@ -83,12 +83,20 @@
 
     <div class="p-history">
       <span class="dim" style="font-size:11px; letter-spacing:.08em; text-transform:uppercase">{$t('play.drawn')} · {idx + 1} / {N}</span>
-      <div class="chips">
+      <div class="chips" class:withjoin={!!joinCode}>
         {#each Array(N) as _, i}
           <span class="chip" class:asked={i < idx} class:current={i === idx}>{i + 1}</span>
         {/each}
       </div>
     </div>
+    {#if joinCode}
+      <!-- Rappel discret : rejoindre en cours de partie reste possible (smartphone ou grille papier restante) -->
+      <div class="join-mini" title={$t('play.joinhint')}>
+        <div class="qrbg"><Qr text={location.origin + location.pathname + '#/join/' + joinCode} size={66} /></div>
+        <div class="jm-code">{joinCode}</div>
+        <div class="jm-url">{location.host}</div>
+      </div>
+    {/if}
   </div>
 {:else if s && joinCode}
   <!-- Salle d'attente sur l'écran public : code de session + QR code -->
@@ -108,7 +116,12 @@
   .q-imgs.n2 .q-img, .q-imgs.n3 .q-img { max-width: calc(50% - 5px); }
   .q-imgs.n3 .q-img { max-width: calc(33.5% - 7px); }
   .lobby { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 80vh; }
-  .proj { flex: 1; min-height: 0; background: var(--proj-bg); color: var(--proj-ink); display: flex; flex-direction: column; }
+  .proj { flex: 1; min-height: 0; background: var(--proj-bg); color: var(--proj-ink); display: flex; flex-direction: column; position: relative; }
+  .join-mini { position: absolute; right: 14px; bottom: 12px; text-align: center; opacity: .92; }
+  .join-mini .qrbg { background: #fff; padding: 4px; border-radius: 8px; display: inline-block; }
+  .jm-code { font-weight: 900; letter-spacing: .14em; font-size: 13px; color: var(--proj-accent); margin-top: 2px; }
+  .jm-url { font-size: 9.5px; color: var(--proj-dim); font-family: ui-monospace, monospace; }
+  .chips.withjoin { margin-right: 96px; }
   .dim { color: var(--proj-dim); }
   .p-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 34px 6px; font-size: 15px; }
   .p-main { flex: 1; display: grid; grid-template-columns: 170px 1fr 160px; gap: 26px; padding: 10px 34px; align-items: start; }

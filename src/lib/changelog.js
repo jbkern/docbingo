@@ -2,6 +2,18 @@
    La première entrée définit aussi le numéro de version affiché dans l'application. */
 export const CHANGELOG = [
   {
+    v: '0.12', date: '2026-12-14',
+    fr: ["Affiche A4 téléchargeable (PDF) avec grand QR code et code de session, pour l'entrée de salle ou les tables — bouton dans le détail de session.",
+         "Rappel discret permanent sur l'écran public (mini QR + code en bas à droite) : les retardataires peuvent rejoindre à tout moment, en cours de partie, sur smartphone ou avec une grille papier restante.",
+         "Correctif : la banque de questions s'affichait vide pour les questions créées avant la v0.11."],
+    en: ['Downloadable A4 poster (PDF) with a large QR code and the session code, for the room entrance or tables — button in the session details.',
+         'Discreet permanent reminder on the public display (mini QR + code, bottom right): latecomers can join at any time, mid-game, on a phone or with a remaining paper card.',
+         'Fix: the question bank appeared empty for questions created before v0.11.'],
+    de: ['Herunterladbares A4-Plakat (PDF) mit grossem QR-Code und Sitzungscode, für den Saaleingang oder die Tische — Schaltfläche in den Sitzungsdetails.',
+         'Dezenter Dauerhinweis auf dem Publikumsbildschirm (Mini-QR + Code unten rechts): Nachzügler können jederzeit beitreten, auch mitten im Spiel, per Smartphone oder mit einer übrigen Papierkarte.',
+         'Korrektur: Die Fragenbank erschien leer für Fragen, die vor v0.11 erstellt wurden.']
+  },
+  {
     v: '0.11', date: '2026-12-14',
     fr: ["Réponses en image : chaque proposition peut être une image (tracés ECG, radiographies…) avec légende facultative — affichée sur l'écran public, le smartphone et la console.",
          "Jusqu'à 3 illustrations par question (JPEG/PNG) : ajout multiple dans le formulaire, affichage côte à côte sur l'écran public, empilé sur smartphone ; collections et duplication incluses.",

@@ -3,7 +3,7 @@
   import { t, lang } from '../lib/i18n.js';
   import { get } from 'svelte/store';
   import { api } from '../lib/api.js';
-  import { generateGridsPdf, generateSummaryPdf } from '../lib/pdf.js';
+  import { generateGridsPdf, generateSummaryPdf, generateJoinPosterPdf } from '../lib/pdf.js';
   import Qr from '../components/Qr.svelte';
 
   export let id;
@@ -66,6 +66,17 @@
 
   $: joinUrl = s?.joinCode ? location.origin + location.pathname + '#/join/' + s.joinCode : '';
   async function ensureJoinCode() { if (!s.joinCode) { const r = await api.post(`/api/sessions/${id}/join-code`, {}); s = { ...s, joinCode: r.code }; } return s.joinCode; }
+  let posterBusy = false;
+  async function downloadPoster() {
+    posterBusy = true;
+    try {
+      await ensureJoinCode();
+      const url = location.origin + location.pathname + '#/join/' + s.joinCode;
+      const bytes = await generateJoinPosterPdf(s, s.joinCode, url, get(lang), document.documentElement.dataset.theme);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      a.download = `docbingo-affiche-${s.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.pdf`; a.click(); URL.revokeObjectURL(a.href);
+    } finally { posterBusy = false; }
+  }
   async function downloadPdf() {
     pdfBusy = true;
     try {
@@ -140,6 +151,7 @@
           {:else}
             <button class="btn small secondary" on:click={ensureJoinCode}>📱 {$t('sdetail.makejoin')}</button><span class="muted" style="font-size:12px">{$t('sdetail.joinqr')}</span>
           {/if}
+          <button class="btn small secondary" style="margin-left:auto" on:click={downloadPoster} disabled={posterBusy}>🖨️ {posterBusy ? $t('sdetail.generating') : $t('sdetail.poster')}</button>
         </div>
       {/if}
       <button class="btn" class:secondary={s.params.participation === 'digital'} on:click={downloadPdf} disabled={pdfBusy}>

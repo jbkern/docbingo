@@ -1,6 +1,6 @@
 {
   "name": "docbingo",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "DocBingo — plateforme de bingo QCM médical (serious game)",
   "type": "module",
   "scripts": {
