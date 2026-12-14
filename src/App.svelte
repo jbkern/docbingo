@@ -21,6 +21,8 @@
   import InstallHint from './lib/InstallHint.svelte';
   import Charter from './pages/Charter.svelte';
   import Landing from './pages/Landing.svelte';
+  import Changelog from './pages/Changelog.svelte';
+  import { APP_VERSION } from './lib/changelog.js';
   import { charter as charterText } from './lib/charter.js';
 
   let route = { page: 'questions', param: null };
@@ -228,9 +230,10 @@
       {:else if route.page === 'about'}<About />
       {:else if route.page === 'demo'}<Demo />
       {:else if route.page === 'charter'}<Charter />
+      {:else if route.page === 'changelog'}<Changelog />
       {:else}<Home {user} />{/if}
     </main>
-    <footer class="foot"><span>DocBingo © {new Date().getFullYear()}</span> · <a href="#/about">{$t('about.title')}</a> · <a href="#/charter">{ct.title}</a> · <a href={$lang === 'fr' ? '/guide.html' : '/guide-' + $lang + '.html'} target="_blank">{$t('settings.openguide')}</a> · <span>AGPL-3.0 · CC BY-NC-SA 4.0</span></footer>
+    <footer class="foot"><span>DocBingo © {new Date().getFullYear()}</span> · <a href="#/changelog" title={$t('changelog.title')}>v{APP_VERSION}</a> · <a href="#/about">{$t('about.title')}</a> · <a href="#/charter">{ct.title}</a> · <a href={$lang === 'fr' ? '/guide.html' : '/guide-' + $lang + '.html'} target="_blank">{$t('settings.openguide')}</a> · <span>AGPL-3.0 · CC BY-NC-SA 4.0</span></footer>
   </div>
 {/if}
 

@@ -1,0 +1,83 @@
+/* Historique des mises à jour, affiché aux personnes connectées (#/changelog).
+   La première entrée définit aussi le numéro de version affiché dans l'application. */
+export const CHANGELOG = [
+  {
+    v: '0.11', date: '2026-12-14',
+    fr: ["Jusqu'à 3 illustrations par question (JPEG/PNG) : ajout multiple dans le formulaire, affichage côte à côte sur l'écran public, empilé sur smartphone ; collections et duplication incluses.",
+         "Nouveau réglage de session « Classement » : podium (3 premiers), classement complet de tou·tes les participant·es, ou aucun classement (esprit détente)."],
+    en: ['Up to 3 pictures per question (JPEG/PNG): multiple upload in the form, side-by-side on the public display, stacked on phones; collections and duplication included.',
+         'New session setting “Ranking”: podium (top 3), full ranking of all participants, or no ranking (relaxed spirit).'],
+    de: ['Bis zu 3 Abbildungen pro Frage (JPEG/PNG): Mehrfach-Upload im Formular, nebeneinander auf dem Publikumsbildschirm, gestapelt am Handy; Sammlungen und Duplizieren inbegriffen.',
+         'Neue Sitzungseinstellung «Rangliste»: Podest (Top 3), vollständige Rangliste aller Teilnehmenden oder keine Rangliste (entspannter Geist).']
+  },
+  {
+    v: '0.10', date: '2026-08-24',
+    fr: ['Export des questions aux formats standards GIFT (Moodle) et QTI 2.1 (ILIAS, OpenOlat…), import de fichiers .gift — Réglages → Collections.',
+         "Page vitrine publique avant connexion (présentation, charte, licences), épurée et trilingue.",
+         "Bouton 🏠 Quitter pendant l'animation (pause + retour à l'accueil, reprise par le bandeau).",
+         "Thème de Noël plus marqué (guirlande, cartes cadeaux, boule dorée), grelots de traîneau dans l'ambiance « Fêtes », nouvelle musique de la vidéo de démonstration."],
+    en: ['Question export to standard GIFT (Moodle) and QTI 2.1 formats (ILIAS, OpenOlat…), .gift import — Settings → Collections.',
+         'Public landing page before sign-in (presentation, terms, licences), streamlined and trilingual.',
+         '🏠 Exit button during live play (pause + back to home, resume via the banner).',
+         'More distinctive Christmas theme (garland, gift cards, golden bauble), sleigh bells in the “Festive” ambience, new demo-video soundtrack.'],
+    de: ['Fragenexport in die Standardformate GIFT (Moodle) und QTI 2.1 (ILIAS, OpenOlat…), .gift-Import — Einstellungen → Sammlungen.',
+         'Öffentliche Vitrine vor der Anmeldung (Vorstellung, Nutzungsordnung, Lizenzen), schlank und dreisprachig.',
+         '🏠 Verlassen-Knopf während des Spiels (Pause + zurück zur Startseite, Fortsetzen über das Banner).',
+         'Markanteres Weihnachtsthema (Lichterkette, Geschenkkarten, goldene Kugel), Schlittenglocken in der Klangwelt «Festtage», neue Musik des Demo-Videos.']
+  },
+  {
+    v: '0.9', date: '2026-08-22',
+    fr: ["Thème saisonnier 🎄 « Chalet de Noël » (4e thème) avec flocons sur l'écran public et ambiance sonore « Fêtes ».",
+         'QR codes de participation : détail de session, écran public en salle d\'attente, console présentateur, et sur chaque grille PDF (ouvre la session avec le code de grille pré-rempli).',
+         'Mode mixte : un smartphone sans code de grille reçoit toujours une grille neuve, distincte des grilles imprimées (anti-doublon).',
+         'Décor de fêtes sur le PDF des grilles lorsque le thème de Noël est actif.'],
+    en: ['Seasonal 🎄 “Christmas chalet” theme (4th theme) with snow on the public display and a “Festive” sound ambience.',
+         'Join QR codes: session details, public display waiting room, presenter console, and on every printed card (opens the session with the card code pre-filled).',
+         'Mixed mode: a phone joining without a card code always gets a brand-new card, distinct from printed ones (no duplicates).',
+         'Festive decoration on the cards PDF when the Christmas theme is active.'],
+    de: ['Saisonales 🎄 Thema «Weihnachtschalet» (4. Thema) mit Schneeflocken auf dem Publikumsbildschirm und Klangwelt «Festtage».',
+         'QR-Codes zur Teilnahme: Sitzungsdetails, Publikumsbildschirm im Wartemodus, Referentenkonsole und auf jeder gedruckten Karte (öffnet die Sitzung mit vorausgefülltem Kartencode).',
+         'Gemischter Modus: Ein Smartphone ohne Kartencode erhält immer eine neue, von den gedruckten verschiedene Karte (keine Doppelungen).',
+         'Festliche Dekoration auf dem Karten-PDF, wenn das Weihnachtsthema aktiv ist.']
+  },
+  {
+    v: '0.8', date: '2026-08-15',
+    fr: ["Chaque question conserve son auteur·e ; les questions générées par IA portent un badge 🤖 et le mot-clé #ia.",
+         'Édition en lot des mots-clés (sélection multiple dans la banque).',
+         'Corbeille : suppression avec confirmation, restauration possible, vidage définitif par bouton dédié.',
+         "Guide de l'animateur traduit en anglais et en allemand ; sous-titres de la vidéo de démonstration en 3 langues.",
+         'Séries de questions #en2026 (nouveautés en médecine interne) et #smartermedicine (Top 5 SSMIG) ajoutées à la banque.'],
+    en: ['Every question keeps its author; AI-generated questions carry a 🤖 badge and the #ia keyword.',
+         'Bulk keyword editing (multi-select in the bank).',
+         'Trash: deletion with confirmation, restore, permanent emptying via a dedicated button.',
+         'Presenter guide translated into English and German; demo-video subtitles in 3 languages.',
+         'Question series #en2026 (internal-medicine updates) and #smartermedicine (SSMIG Top 5) added to the bank.'],
+    de: ['Jede Frage behält ihre Autorin/ihren Autor; KI-generierte Fragen tragen ein 🤖-Abzeichen und das Schlagwort #ia.',
+         'Stapelbearbeitung der Schlagwörter (Mehrfachauswahl in der Fragenbank).',
+         'Papierkorb: Löschen mit Bestätigung, Wiederherstellen, endgültiges Leeren per eigener Schaltfläche.',
+         'Referentenhandbuch auf Englisch und Deutsch; Untertitel des Demo-Videos in 3 Sprachen.',
+         'Fragenserien #en2026 (Neuigkeiten Innere Medizin) und #smartermedicine (SSMIG Top 5) in der Bank.']
+  },
+  {
+    v: '0.7', date: '2026-08-15',
+    fr: ["Vidéo de démonstration (3 min, chapitres cliquables), accessible après connexion depuis l'accueil.",
+         "Charte d'utilisation (données non identifiantes, droits d'auteur, IA, bienveillance) à accepter à la première connexion.",
+         "Application installable sur smartphone (icône sur l'écran d'accueil).",
+         'Site raccordé à docbingo.ch et réinitialisation du mot de passe par email opérationnelle.'],
+    en: ['Demo video (3 min, clickable chapters), available after sign-in from the home page.',
+         'Terms of use (non-identifying data, copyright, AI, kindness) to accept at first sign-in.',
+         'Installable on smartphones (home-screen icon).',
+         'Site connected to docbingo.ch and password reset by email up and running.'],
+    de: ['Demo-Video (3 Min., anklickbare Kapitel), nach der Anmeldung von der Startseite aus.',
+         'Nutzungsordnung (nicht identifizierende Daten, Urheberrecht, KI, Wohlwollen) bei der ersten Anmeldung zu akzeptieren.',
+         'Auf dem Smartphone installierbar (Symbol auf dem Startbildschirm).',
+         'Website unter docbingo.ch und Passwort-Zurücksetzen per E-Mail in Betrieb.']
+  },
+  {
+    v: '0.1 – 0.6', date: '2026-08-14',
+    fr: ["Mise en ligne de DocBingo : banque de questions (saisie, import Excel/Word/texte, génération par IA relue), cas cliniques, sessions paramétrables avec grilles PDF A5 uniques, animation avec mode présentateur double écran, télécommande, boîtier de vote smartphone, bonus/joker, statistiques, synthèse PDF, comptes et validation entre auteur·es, collections partageables, révisions espacées, grilles thématiques, trois thèmes visuels, interface FR/EN/DE, sauvegardes chiffrées hebdomadaires."],
+    en: ['DocBingo goes live: question bank (entry, Excel/Word/text import, reviewed AI generation), clinical cases, configurable sessions with unique A5 PDF cards, live play with dual-screen presenter mode, remote control, smartphone voting pad, bonus/joker, statistics, PDF summary, accounts and peer review, shareable collections, spaced repetition, themed cards, three visual themes, FR/EN/DE interface, weekly encrypted backups.'],
+    de: ['DocBingo geht online: Fragenbank (Eingabe, Excel/Word/Text-Import, geprüfte KI-Generierung), klinische Fälle, konfigurierbare Sitzungen mit einzigartigen A5-PDF-Karten, Spielleitung mit Zwei-Bildschirm-Modus, Fernbedienung, Smartphone-Abstimmung, Bonus/Joker, Statistiken, PDF-Zusammenfassung, Konten und Peer-Review, teilbare Sammlungen, verteiltes Wiederholen, thematische Karten, drei visuelle Themen, Oberfläche FR/EN/DE, wöchentliche verschlüsselte Sicherungen.']
+  }
+];
+export const APP_VERSION = CHANGELOG[0].v;
