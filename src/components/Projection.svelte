@@ -59,6 +59,7 @@
           <div class="explain">
             <b>{$t('play.answer')} : {correctLetters}.</b>
             {#if q.explanation}&nbsp;{q.explanation}{/if}
+            {#if q.explanationImages?.length}<div class="q-imgs n{q.explanationImages.length}" style="margin-top:8px">{#each q.explanationImages as im (im)}<img class="q-img" src={'/images/' + im} alt="" />{/each}</div>{/if}
           </div>
         {/if}
       </div>

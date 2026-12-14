@@ -226,6 +226,7 @@ async function rowToQuestion(row) {
     options: j(row.options, []), correct: j(row.correct, []),
     image: row.image, images: j(row.images, null) || (row.image ? [row.image] : []),
     optionImages: (() => { const o = j(row.options, []) || [], oi = j(row.option_images, []) || []; return o.map((_, i) => oi[i] || null); })(),
+    explanationImages: j(row.explanation_images, null) || [],
     explanation: row.explanation, lang: row.lang,
     difficulty: row.difficulty ?? 2, caseId: row.case_id ?? null, caseOrder: row.case_order ?? 0,
     status: row.status || 'published', authorId: row.author_id ?? null, authorName: row.origin_author ?? row.author_name ?? null, reviewNote: row.review_note ?? null,
@@ -315,6 +316,9 @@ app.get('/api/questions/:id', h(async (req, res) => {
 const MAX_IMAGES = 3;
 const imagesOf = (b) => [...new Set([...(Array.isArray(b.images) ? b.images : []), ...(b.image ? [b.image] : [])])]
   .filter(x => typeof x === 'string' && /^[\w.-]+$/.test(x)).slice(0, MAX_IMAGES);
+/* Illustrations montrées uniquement à l'étape de l'explication (après la réponse) */
+const explImagesOf = (b) => [...new Set(Array.isArray(b.explanationImages) ? b.explanationImages : [])]
+  .filter(x => typeof x === 'string' && /^[\w.-]+$/.test(x)).slice(0, MAX_IMAGES);
 /* Image facultative par proposition (réponse en image) : tableau aligné sur options, null si texte seul */
 const optionImagesOf = (b) => (Array.isArray(b.options) ? b.options : []).map((_, i) => {
   const x = Array.isArray(b.optionImages) ? b.optionImages[i] : null;
@@ -336,8 +340,8 @@ app.post('/api/questions', charterRequired, h(async (req, res) => {
   if (err) return res.status(400).json({ error: err });
   const status = statusForCreate(req.user, b.status);
   const info = await run(
-    'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), imagesOf(b)[0] || null, JSON.stringify(imagesOf(b)), JSON.stringify(optionImagesOf(b)), b.explanation || null, b.lang || 'fr',
+    'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), imagesOf(b)[0] || null, JSON.stringify(imagesOf(b)), JSON.stringify(optionImagesOf(b)), JSON.stringify(explImagesOf(b)), b.explanation || null, b.lang || 'fr',
      [1,2,3].includes(Number(b.difficulty)) ? Number(b.difficulty) : 2, b.caseId || null, Number(b.caseOrder) || 0, req.user.id, status, b.source === 'ai' ? 'ai' : 'manual']);
   await setQuestionTags(info.lastInsertRowid, b.source === 'ai' ? [...(b.tags || []), 'ia'] : b.tags);
   res.json(await getQuestion(info.lastInsertRowid));
@@ -355,8 +359,8 @@ app.put('/api/questions/:id', h(async (req, res) => {
   if (req.user.role === 'admin') status = b.status === 'draft' ? 'draft' : (b.status === 'proposed' ? 'proposed' : 'published');
   else status = b.status === 'draft' ? 'draft' : 'proposed';
   const r = await run(
-    `UPDATE questions SET statement=?, options=?, correct=?, image=?, images=?, option_images=?, explanation=?, lang=?, difficulty=?, case_id=?, case_order=?, status=?, updated_at=datetime('now') WHERE id=?`,
-    [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), imagesOf(b)[0] || null, JSON.stringify(imagesOf(b)), JSON.stringify(optionImagesOf(b)), b.explanation || null, b.lang || 'fr',
+    `UPDATE questions SET statement=?, options=?, correct=?, image=?, images=?, option_images=?, explanation_images=?, explanation=?, lang=?, difficulty=?, case_id=?, case_order=?, status=?, updated_at=datetime('now') WHERE id=?`,
+    [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), imagesOf(b)[0] || null, JSON.stringify(imagesOf(b)), JSON.stringify(optionImagesOf(b)), JSON.stringify(explImagesOf(b)), b.explanation || null, b.lang || 'fr',
      [1,2,3].includes(Number(b.difficulty)) ? Number(b.difficulty) : 2, b.caseId || null, Number(b.caseOrder) || 0, status, req.params.id]);
   if (!r.changes) return res.status(404).json({ error: 'not_found' });
   await setQuestionTags(Number(req.params.id), b.tags);
@@ -423,8 +427,8 @@ app.post('/api/questions/:id/duplicate', h(async (req, res) => {
   const q = await getQuestion(req.params.id);
   if (!q) return res.status(404).json({ error: 'not_found' });
   const info = await run(
-    'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation, lang, difficulty, author_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [q.statement + ' (copie)', JSON.stringify(q.options), JSON.stringify(q.correct), q.images[0] || null, JSON.stringify(q.images), JSON.stringify(q.optionImages), q.explanation, q.lang, q.difficulty, req.user.id, statusForCreate(req.user, 'draft')]);
+    'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, author_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [q.statement + ' (copie)', JSON.stringify(q.options), JSON.stringify(q.correct), q.images[0] || null, JSON.stringify(q.images), JSON.stringify(q.optionImages), JSON.stringify(q.explanationImages), q.explanation, q.lang, q.difficulty, req.user.id, statusForCreate(req.user, 'draft')]);
   await setQuestionTags(info.lastInsertRowid, q.tags);
   res.json(await getQuestion(info.lastInsertRowid));
 }));
@@ -583,8 +587,8 @@ app.post('/api/import/commit', charterRequired, h(async (req, res) => {
   for (const b of list) {
     if (validateQuestion(b) || existing.has(b.statement.trim().toLowerCase())) { skipped++; continue; }
     const info = await run(
-      'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), imagesOf(b)[0] || null, JSON.stringify(imagesOf(b)), JSON.stringify(optionImagesOf(b)), b.explanation || null, b.lang || 'fr',
+      'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), imagesOf(b)[0] || null, JSON.stringify(imagesOf(b)), JSON.stringify(optionImagesOf(b)), JSON.stringify(explImagesOf(b)), b.explanation || null, b.lang || 'fr',
        [1,2,3].includes(Number(b.difficulty)) ? Number(b.difficulty) : 2, b.caseId || null, Number(b.caseOrder) || 0, req.user.id, statusForCreate(req.user, req.body?.status),
        (b.source === 'ai' || req.body?.source === 'ai') ? 'ai' : 'import']);
     // provenance IA : mot-clé #ia ajouté automatiquement
@@ -822,8 +826,8 @@ app.get('/api/p/:token/state', h(async (req, res) => {
   });
 }));
 function publicQuestion(q, revealed) {
-  return { id: q.id, statement: q.statement, options: q.options, image: q.image, multi: q.correct.length > 1,
-    ...(revealed ? { correct: q.correct, explanation: q.explanation } : {}) };
+  return { id: q.id, statement: q.statement, options: q.options, image: q.image, images: q.images, optionImages: q.optionImages, multi: q.correct.length > 1,
+    ...(revealed ? { correct: q.correct, explanation: q.explanation, explanationImages: q.explanationImages } : {}) };
 }
 /* ---- Participant : flux temps réel ---- */
 app.get('/api/p/:token/events', h(async (req, res) => {
@@ -1075,11 +1079,11 @@ app.get('/api/collections/export', h(async (req, res) => {
   let qs = await allQuestions(true);
   if (tags.length) qs = qs.filter(q => tags.some(t => q.tags.includes(t)));
   const images = {};
-  for (const q of qs) for (const nm of [...q.images, ...q.optionImages]) if (nm && !images[nm]) { const im = await get('SELECT mime, data FROM images WHERE name = ?', [nm]); if (im) images[nm] = { mime: im.mime, data: Buffer.from(im.data).toString('base64') }; }
+  for (const q of qs) for (const nm of [...q.images, ...q.optionImages, ...q.explanationImages]) if (nm && !images[nm]) { const im = await get('SELECT mime, data FROM images WHERE name = ?', [nm]); if (im) images[nm] = { mime: im.mime, data: Buffer.from(im.data).toString('base64') }; }
   const cases = {}; for (const q of qs) if (q.caseId && !cases[q.caseId]) { const c = await get('SELECT * FROM clinical_cases WHERE id = ?', [q.caseId]); if (c) cases[q.caseId] = { title: c.title, intro: c.intro }; }
   res.setHeader('Content-Disposition', `attachment; filename="docbingo-collection-${tags.join('-') || 'complete'}.json"`);
   res.json({ format: 'docbingo-collection', version: 1, exportedAt: new Date().toISOString(), tags, count: qs.length,
-    questions: qs.map(q => ({ statement: q.statement, options: q.options, correct: q.correct, explanation: q.explanation, tags: q.tags, difficulty: q.difficulty, lang: q.lang, image: q.image, images: q.images, optionImages: q.optionImages, caseKey: q.caseId ? String(q.caseId) : null, caseOrder: q.caseOrder, authorName: q.authorName, source: q.source })),
+    questions: qs.map(q => ({ statement: q.statement, options: q.options, correct: q.correct, explanation: q.explanation, tags: q.tags, difficulty: q.difficulty, lang: q.lang, image: q.image, images: q.images, optionImages: q.optionImages, explanationImages: q.explanationImages, caseKey: q.caseId ? String(q.caseId) : null, caseOrder: q.caseOrder, authorName: q.authorName, source: q.source })),
     cases, images });
 }));
 const collUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024 } });
@@ -1096,8 +1100,8 @@ app.post('/api/collections/import', collUpload.single('file'), h(async (req, res
   for (const b of data.questions) {
     if (validateQuestion(b) || existing.has(b.statement.trim().toLowerCase())) { skipped++; continue; }
     const info = await run(
-      'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source, origin_author) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), (imagesOf(b).map(nm => imgMap[nm]).filter(Boolean))[0] || null, JSON.stringify(imagesOf(b).map(nm => imgMap[nm]).filter(Boolean)), JSON.stringify(optionImagesOf(b).map(nm => nm ? imgMap[nm] || null : null)), b.explanation || null, b.lang || 'fr',
+      'INSERT INTO questions (statement, options, correct, image, images, option_images, explanation_images, explanation, lang, difficulty, case_id, case_order, author_id, status, source, origin_author) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [b.statement.trim(), JSON.stringify(b.options), JSON.stringify(b.correct), (imagesOf(b).map(nm => imgMap[nm]).filter(Boolean))[0] || null, JSON.stringify(imagesOf(b).map(nm => imgMap[nm]).filter(Boolean)), JSON.stringify(optionImagesOf(b).map(nm => nm ? imgMap[nm] || null : null)), JSON.stringify(explImagesOf(b).map(nm => imgMap[nm]).filter(Boolean)), b.explanation || null, b.lang || 'fr',
        [1,2,3].includes(Number(b.difficulty)) ? Number(b.difficulty) : 2, b.caseKey ? caseMap[b.caseKey] || null : null, Number(b.caseOrder) || 0, req.user.id, status,
        b.source === 'ai' ? 'ai' : 'collection', b.authorName || null]);
     await setQuestionTags(info.lastInsertRowid, b.source === 'ai' ? [...(b.tags || []), 'ia'] : b.tags);

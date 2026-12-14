@@ -3,13 +3,16 @@
 export const CHANGELOG = [
   {
     v: '0.12', date: '2026-12-14',
-    fr: ["Affiche A4 téléchargeable (PDF) avec grand QR code et code de session, pour l'entrée de salle ou les tables — bouton dans le détail de session.",
+    fr: ["Illustrations de l'explication : jusqu'à 3 images montrées uniquement après la réponse, avec le commentaire pédagogique (écran public, smartphones, console). Correction au passage : les smartphones recevaient seulement la première illustration d'énoncé et pas les réponses en image.",
+         "Affiche A4 téléchargeable (PDF) avec grand QR code et code de session, pour l'entrée de salle ou les tables — bouton dans le détail de session.",
          "Rappel discret permanent sur l'écran public (mini QR + code en bas à droite) : les retardataires peuvent rejoindre à tout moment, en cours de partie, sur smartphone ou avec une grille papier restante.",
          "Correctif : la banque de questions s'affichait vide pour les questions créées avant la v0.11."],
-    en: ['Downloadable A4 poster (PDF) with a large QR code and the session code, for the room entrance or tables — button in the session details.',
+    en: ['Explanation pictures: up to 3 images shown only after the answer, with the teaching comment (public display, phones, console). Also fixed: phones only received the first statement picture and no image answers.',
+         'Downloadable A4 poster (PDF) with a large QR code and the session code, for the room entrance or tables — button in the session details.',
          'Discreet permanent reminder on the public display (mini QR + code, bottom right): latecomers can join at any time, mid-game, on a phone or with a remaining paper card.',
          'Fix: the question bank appeared empty for questions created before v0.11.'],
-    de: ['Herunterladbares A4-Plakat (PDF) mit grossem QR-Code und Sitzungscode, für den Saaleingang oder die Tische — Schaltfläche in den Sitzungsdetails.',
+    de: ['Abbildungen der Erklärung: bis zu 3 Bilder, die erst nach der Antwort mit dem Lehrkommentar gezeigt werden (Publikumsbildschirm, Handys, Konsole). Zudem behoben: Handys erhielten nur das erste Fragebild und keine Bild-Antworten.',
+         'Herunterladbares A4-Plakat (PDF) mit grossem QR-Code und Sitzungscode, für den Saaleingang oder die Tische — Schaltfläche in den Sitzungsdetails.',
          'Dezenter Dauerhinweis auf dem Publikumsbildschirm (Mini-QR + Code unten rechts): Nachzügler können jederzeit beitreten, auch mitten im Spiel, per Smartphone oder mit einer übrigen Papierkarte.',
          'Korrektur: Die Fragenbank erschien leer für Fragen, die vor v0.11 erstellt wurden.']
   },

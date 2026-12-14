@@ -457,8 +457,10 @@
               </div>
             {/each}
           </div>
-          {#if q.explanation}
-            <div class="c-explain">💡 {q.explanation}</div>
+          {#if q.explanation || q.explanationImages?.length}
+            <div class="c-explain">💡 {q.explanation || ''}
+              {#if q.explanationImages?.length}<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px">{#each q.explanationImages as im (im)}<img src={'/images/' + im} alt="" style="max-height:90px; border-radius:6px" />{/each}</div>{/if}
+            </div>
           {/if}
           {#if hasParticipants}
             <div class="answers-bar">

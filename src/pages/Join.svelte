@@ -193,6 +193,7 @@
           <div class="alert warn" style="margin-top:10px">{$t('join.noanswer')}</div>
         {/if}
         {#if q.explanation}<div class="muted" style="margin-top:8px; font-size:13.5px">💡 {q.explanation}</div>{/if}
+        {#if q.explanationImages?.length}<div style="display:flex; flex-direction:column; gap:8px; margin-top:8px">{#each q.explanationImages as im (im)}<img src={'/images/' + im} alt="" style="width:100%; border-radius:10px" />{/each}</div>{/if}
       </div>
     {:else}
       <div class="box" style="text-align:center; padding:26px"><div class="muted">{$t('join.waiting')}</div></div>

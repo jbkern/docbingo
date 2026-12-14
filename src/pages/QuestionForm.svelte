@@ -5,7 +5,7 @@
 
   export let id; // 'new' or question id
 
-  let q = { statement: '', options: ['', '', '', ''], correct: [], image: null, images: [], optionImages: [null, null, null, null], explanation: '', tags: [], difficulty: 2, caseId: null, caseOrder: 0 };
+  let q = { statement: '', options: ['', '', '', ''], correct: [], image: null, images: [], optionImages: [null, null, null, null], explanationImages: [], explanation: '', tags: [], difficulty: 2, caseId: null, caseOrder: 0 };
   let allTags = [];
   let cases = [];
   let me = { role: 'admin' };
@@ -50,6 +50,16 @@
     oi[optTarget] = filename; q.optionImages = oi; optTarget = -1; e.target.value = '';
   }
   function removeOptImage(i) { const oi = [...(q.optionImages || [])]; oi[i] = null; q.optionImages = oi; }
+  async function onExplImage(e) {
+    const files = [...(e.target.files || [])].slice(0, MAX_IMAGES - (q.explanationImages?.length || 0));
+    for (const file of files) {
+      const resized = await resizeImage(file);
+      const { filename } = await api.upload(resized);
+      q.explanationImages = [...(q.explanationImages || []), filename];
+    }
+    e.target.value = '';
+  }
+  function removeExplImage(i) { q.explanationImages = q.explanationImages.filter((_, k) => k !== i); }
   function addTag(name) {
     const clean = (name || tagInput).trim().replace(/^#/, '').toLowerCase();
     if (clean && !q.tags.includes(clean)) q.tags = [...q.tags, clean];
@@ -187,6 +197,23 @@
     <label for="ex">{$t('q.explanation')}</label>
     <textarea id="ex" rows="2" bind:value={q.explanation}
       placeholder={$t('q.explph')}></textarea>
+    <div style="margin-top:8px">
+      <label for="eximg" style="font-size:11px">{$t('q.explimages')} <span class="muted" style="text-transform:none; font-weight:400">({(q.explanationImages || []).length}/{MAX_IMAGES})</span></label>
+      {#if q.explanationImages?.length}
+        <div class="row" style="gap:10px; flex-wrap:wrap; margin-bottom:6px">
+          {#each q.explanationImages as im, i (im)}
+            <div style="position:relative">
+              <img src={'/images/' + im} alt="" style="height:84px; min-width:64px; max-width:180px; object-fit:contain; background:var(--soft); border-radius:8px; border:1px solid var(--border)" />
+              <button class="btn small secondary" title={$t('q.removeimage')} on:click={() => removeExplImage(i)} style="position:absolute; top:4px; right:4px; padding:2px 7px; line-height:1">✕</button>
+            </div>
+          {/each}
+        </div>
+      {/if}
+      {#if (q.explanationImages?.length || 0) < MAX_IMAGES}
+        <input id="eximg" type="file" accept="image/*" multiple on:change={onExplImage} />
+        <div class="muted" style="margin-top:4px; font-size:12px">{$t('q.explimghint')}</div>
+      {/if}
+    </div>
   </div>
 
   <div class="row" style="align-items:flex-start; gap:24px">
