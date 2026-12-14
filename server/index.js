@@ -225,7 +225,7 @@ async function rowToQuestion(row) {
     id: row.id, statement: row.statement,
     options: j(row.options, []), correct: j(row.correct, []),
     image: row.image, images: j(row.images, null) || (row.image ? [row.image] : []),
-    optionImages: (() => { const o = j(row.options, []), oi = j(row.option_images, []); return o.map((_, i) => oi[i] || null); })(),
+    optionImages: (() => { const o = j(row.options, []) || [], oi = j(row.option_images, []) || []; return o.map((_, i) => oi[i] || null); })(),
     explanation: row.explanation, lang: row.lang,
     difficulty: row.difficulty ?? 2, caseId: row.case_id ?? null, caseOrder: row.case_order ?? 0,
     status: row.status || 'published', authorId: row.author_id ?? null, authorName: row.origin_author ?? row.author_name ?? null, reviewNote: row.review_note ?? null,
