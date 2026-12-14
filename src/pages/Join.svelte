@@ -166,7 +166,7 @@
           {#if live.phase === 'question' && !isBonus}<span class="timer" class:warn={secondsLeft <= 10}>⏱ {secondsLeft}</span>{/if}
         </div>
         <div class="stmt">{q.statement}</div>
-        {#if q.image}<img src={'/images/' + q.image} alt="" style="width:100%; border-radius:10px; margin:8px 0" />{/if}
+        {#if q.images?.length}<div style="display:flex; flex-direction:column; gap:8px; margin:8px 0">{#each q.images as im (im)}<img src={'/images/' + im} alt="" style="width:100%; border-radius:10px" />{/each}</div>{/if}
         <div class="opts">
           {#each q.options as opt, i}
             <button class="opt" class:sel={myAnswer.includes('ABCDE'[i])}

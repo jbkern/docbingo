@@ -145,6 +145,7 @@ export async function initSchema() {
     created_at TEXT DEFAULT (datetime('now')),
     last_login TEXT
   )`);
+  await addCol('questions', 'images', 'TEXT');                       // JSON: jusqu'à 3 illustrations (image = la 1re, conservée pour compatibilité)
   await addCol('grids', 'digital', 'INTEGER DEFAULT 0');              // grille créée pour un smartphone (jamais imprimée)
   await addCol('questions', 'source', "TEXT DEFAULT 'manual'");     // manual | import | ai | collection
   await addCol('questions', 'deleted_at', 'TEXT');

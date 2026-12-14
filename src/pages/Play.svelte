@@ -443,7 +443,7 @@
         <div class="card">
           <div class="panel-title">📌 {$t('pres.current')} — n° {idx + 1} {#if phase === 'revealed'}<span class="tag" style="background:var(--ok);color:var(--ok-ink)">{$t('play.revealed')}</span>{/if}</div>
           <div style="font-weight:700; font-size:16.5px; line-height:1.4; margin-bottom:12px">{q.statement}</div>
-          {#if q.image}<img src={'/images/' + q.image} alt="" style="max-height:120px; border-radius:8px; margin-bottom:10px" />{/if}
+          {#if q.images?.length}<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px">{#each q.images as im (im)}<img src={'/images/' + im} alt="" style="max-height:120px; border-radius:8px" />{/each}</div>{/if}
           <div style="display:flex; flex-direction:column; gap:7px">
             {#each q.options as opt, i}
               <div class="c-prop" class:iscorrect={q.correct.includes(i)}>

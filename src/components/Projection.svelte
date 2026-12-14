@@ -40,7 +40,7 @@
 
       <div class="q-col">
         <div class="q-text">{q.statement}</div>
-        {#if q.image}<img class="q-img" src={'/images/' + q.image} alt="" />{/if}
+        {#if q.images?.length}<div class="q-imgs n{q.images.length}">{#each q.images as im (im)}<img class="q-img" src={'/images/' + im} alt="" />{/each}</div>{/if}
         <div class="props" class:many={q.options.length > 4}>
           {#each q.options as opt, i}
             <div class="prop" class:good={phase === 'revealed' && q.correct.includes(i)} class:bad={phase === 'revealed' && !q.correct.includes(i)}>
@@ -99,6 +99,9 @@
 {/if}
 
 <style>
+  .q-imgs { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .q-imgs.n2 .q-img, .q-imgs.n3 .q-img { max-width: calc(50% - 5px); }
+  .q-imgs.n3 .q-img { max-width: calc(33.5% - 7px); }
   .lobby { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 80vh; }
   .proj { flex: 1; min-height: 0; background: var(--proj-bg); color: var(--proj-ink); display: flex; flex-direction: column; }
   .dim { color: var(--proj-dim); }

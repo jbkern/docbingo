@@ -172,7 +172,7 @@
             {#if q.status && q.status !== 'published'}<span class="badge-status s-{q.status}">{$t('status.' + q.status)}</span>{/if}
             {#if q.authorName}<span class="muted" style="font-size:11.5px">✍️ {q.authorName}</span>{/if}
             {#if q.source === 'ai'}<span class="badge-ai" title={$t('q.aihint')}>🤖 IA</span>{/if}
-            {#if q.image}<span>🖼️</span>{/if}
+            {#if q.images?.length}<span title={q.images.length + ' illustration(s)'}>🖼️{q.images.length > 1 ? '×' + q.images.length : ''}</span>{/if}
             {#each q.tags as tg}<span class="tag">#{tg}</span>{/each}
             {#if q.usedCount}<span class="muted">{q.usedCount}× {$t('questions.used')}</span>{/if}
           </div>

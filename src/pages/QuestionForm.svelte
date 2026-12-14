@@ -5,7 +5,7 @@
 
   export let id; // 'new' or question id
 
-  let q = { statement: '', options: ['', '', '', ''], correct: [], image: null, explanation: '', tags: [], difficulty: 2, caseId: null, caseOrder: 0 };
+  let q = { statement: '', options: ['', '', '', ''], correct: [], image: null, images: [], explanation: '', tags: [], difficulty: 2, caseId: null, caseOrder: 0 };
   let allTags = [];
   let cases = [];
   let me = { role: 'admin' };
@@ -59,13 +59,19 @@
     }, 400);
   }
 
+  const MAX_IMAGES = 3;
   async function onImage(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const resized = await resizeImage(file);
-    const { filename } = await api.upload(resized);
-    q.image = filename;
+    // plusieurs fichiers possibles (jusqu'à 3 illustrations par question)
+    const files = [...(e.target.files || [])].slice(0, MAX_IMAGES - (q.images?.length || 0));
+    for (const file of files) {
+      const resized = await resizeImage(file);
+      const { filename } = await api.upload(resized);
+      q.images = [...(q.images || []), filename];
+    }
+    q.image = q.images[0] || null;
+    e.target.value = '';
   }
+  function removeImage(i) { q.images = q.images.filter((_, k) => k !== i); q.image = q.images[0] || null; }
 
   async function save() {
     error = '';
@@ -135,14 +141,20 @@
 
   <div class="row" style="align-items:flex-start">
     <div class="grow">
-      <label for="img">{$t('q.image')}</label>
-      {#if q.image}
-        <div class="row" style="gap:10px">
-          <img src={'/images/' + q.image} alt="" style="max-height:110px; border-radius:8px; border:1px solid var(--border)" />
-          <button class="btn small secondary" on:click={() => (q.image = null)}>{$t('q.removeimage')}</button>
+      <label for="img">{$t('q.image')} <span class="muted" style="text-transform:none; font-weight:400">({(q.images || []).length}/{MAX_IMAGES})</span></label>
+      {#if q.images?.length}
+        <div class="row" style="gap:10px; flex-wrap:wrap; margin-bottom:8px">
+          {#each q.images as im, i (im)}
+            <div style="position:relative">
+              <img src={'/images/' + im} alt="" style="height:110px; min-width:80px; max-width:220px; object-fit:contain; background:var(--soft); border-radius:8px; border:1px solid var(--border)" />
+              <button class="btn small secondary" title={$t('q.removeimage')} on:click={() => removeImage(i)}
+                style="position:absolute; top:4px; right:4px; padding:2px 7px; line-height:1">✕</button>
+            </div>
+          {/each}
         </div>
-      {:else}
-        <input id="img" type="file" accept="image/*" on:change={onImage} />
+      {/if}
+      {#if (q.images?.length || 0) < MAX_IMAGES}
+        <input id="img" type="file" accept="image/*" multiple on:change={onImage} />
         <div class="muted" style="margin-top:4px">{$t('q.imagehint')}</div>
       {/if}
     </div>

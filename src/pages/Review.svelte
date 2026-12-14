@@ -27,7 +27,7 @@
           <a class="btn small secondary" href={'#/question/' + q.id}>{$t('common.edit')}</a>
         </div>
         <div style="font-weight:700; margin-bottom:8px; line-height:1.4">{q.statement}</div>
-        {#if q.image}<img src={'/images/' + q.image} alt="" style="max-height:120px; border-radius:8px; margin-bottom:8px" />{/if}
+        {#if q.images?.length}<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px">{#each q.images as im (im)}<img src={'/images/' + im} alt="" style="max-height:120px; border-radius:8px" />{/each}</div>{/if}
         <div style="display:flex; flex-direction:column; gap:4px; font-size:14px">
           {#each q.options as o, i}<div style="color:{q.correct.includes(i) ? 'var(--ok)' : 'var(--ink)'}; font-weight:{q.correct.includes(i) ? 800 : 400}">{'ABCDE'[i]}) {o}{q.correct.includes(i) ? ' ✓' : ''}</div>{/each}
         </div>
