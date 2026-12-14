@@ -88,6 +88,8 @@
     if (a.type === 'not_enough_questions') return $t('snew.alert.notenough', { a: a.available, n: a.needed });
     if (a.type === 'incomplete_questions') return $t('snew.alert.incomplete', { n: a.ids.length });
     if (a.type === 'few_questions_for_grid') return $t('snew.alert.fewq', { k: a.gridSize });
+    if (a.type === 'case_excluded') return $t('snew.alert.caseexcluded', { t: a.title, m: a.matched, n: a.total });
+    if (a.type === 'thematic_cases') return $t('snew.alert.themcases');
     return JSON.stringify(a);
   }
 </script>

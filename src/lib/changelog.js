@@ -2,6 +2,12 @@
    La première entrée définit aussi le numéro de version affiché dans l'application. */
 export const CHANGELOG = [
   {
+    v: '0.15', date: '2026-12-14',
+    fr: ["Cas cliniques garantis complets en session : un cas entre désormais entier ou pas du tout — jamais coupé par la limite du nombre de questions, et écarté avec une alerte claire du planificateur si une de ses questions ne passe pas le filtre (mot-clé manquant, brouillon non publié…). L'ordre des questions du cas et leur enchaînement consécutif restent garantis, y compris en difficulté progressive ou équilibrée. Le remplacement aléatoire dans l'éditeur de session n'injecte plus de question de cas isolée, et le planificateur avertit que les grilles thématiques ne groupent pas les cas."],
+    en: ['Clinical cases guaranteed complete in sessions: a case now enters whole or not at all — never cut off by the question-count limit, and left out with a clear planner warning when one of its questions fails the filter (missing keyword, unpublished draft…). Case question order and consecutive display remain guaranteed, including with progressive or balanced difficulty. Random replacement in the session editor no longer injects a lone case question, and the planner warns that thematic cards do not keep cases grouped.'],
+    de: ['Klinische Fälle garantiert vollständig in Sessions: Ein Fall kommt jetzt ganz oder gar nicht — nie durch das Fragenlimit abgeschnitten, und mit klarer Planer-Warnung ausgeschlossen, wenn eine seiner Fragen den Filter nicht passiert (fehlendes Schlagwort, unveröffentlichter Entwurf…). Reihenfolge und lückenlose Abfolge der Fallfragen bleiben garantiert, auch bei progressiver oder ausgewogener Schwierigkeit. Der Zufallsersatz im Session-Editor fügt keine einzelne Fallfrage mehr ein, und der Planer warnt, dass thematische Karten Fälle nicht gruppieren.']
+  },
+  {
     v: '0.14', date: '2026-12-14',
     fr: ["Espaces de travail : chaque utilisateur·trice dispose de son espace personnel (questions, sessions et mots-clés propres, publication directe) et peut être membre d'espaces partagés où plusieurs auteur·es travaillent sur une même banque — la banque actuelle devient l'espace partagé « Banque commune », rien ne change pour les contenus existants.",
          "Sélecteur d'espace dans le menu, gestion des espaces et de leurs membres par l'admin (Réglages), et action « Copier vers… » pour copier des questions sélectionnées (images comprises) vers un autre espace.",

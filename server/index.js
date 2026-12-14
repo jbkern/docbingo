@@ -1307,18 +1307,34 @@ function shuffle(a) {
   return a;
 }
 
-async function filteredPool(params, spaceId) {
-  let pool = await allQuestions(true, spaceId);
+/* Un cas clinique entre dans le pool ENTIER ou pas du tout : si une de ses questions
+   (hors corbeille) n'est pas publiée ou ne passe pas les filtres (mots-clés, difficulté fixe,
+   « jamais utilisées »), le cas complet est écarté — et signalé via `report` au planificateur. */
+async function filteredPool(params, spaceId, report = null) {
+  const pool = await allQuestions(true, spaceId);
   const wanted = (params.tags || []).map(t => t.trim().toLowerCase()).filter(Boolean);
-  if (wanted.length) {
-    pool = pool.filter(q => (params.tagLogic || params.logic) === 'and'
-      ? wanted.every(t => q.tags.includes(t))
-      : wanted.some(t => q.tags.includes(t)));
-  }
-  if (params.excludeRecent) pool = pool.filter(q => q.usedCount === 0);
   const dm = params.difficultyMode || 'any';
-  if (['1', '2', '3'].includes(String(dm))) pool = pool.filter(q => q.difficulty === Number(dm));
-  return pool;
+  const match = (q) => {
+    if (wanted.length && !((params.tagLogic || params.logic) === 'and'
+      ? wanted.every(t => q.tags.includes(t)) : wanted.some(t => q.tags.includes(t)))) return false;
+    if (params.excludeRecent && q.usedCount !== 0) return false;
+    if (['1', '2', '3'].includes(String(dm)) && q.difficulty !== Number(dm)) return false;
+    return true;
+  };
+  const out = []; const byCase = new Map();
+  for (const q of pool) {
+    if (q.caseId) { if (!byCase.has(q.caseId)) byCase.set(q.caseId, []); byCase.get(q.caseId).push(q); }
+    else if (match(q)) out.push(q);
+  }
+  for (const [cid, qs] of byCase) {
+    const total = (await get('SELECT COUNT(*) AS c FROM questions WHERE case_id = ? AND deleted_at IS NULL', [cid])).c;
+    if (qs.every(match) && qs.length === total) out.push(...qs);
+    else if (report && qs.some(match)) {
+      const c = await get('SELECT title FROM clinical_cases WHERE id = ?', [cid]);
+      report.push({ caseId: cid, title: c?.title || '#' + cid, matched: qs.filter(match).length, published: qs.length, total });
+    }
+  }
+  return out;
 }
 
 /* Sélection des questions d'une session : respecte les cas cliniques (bloc consécutif, dans l'ordre)
@@ -1330,6 +1346,9 @@ function pickSessionQuestions(pool, N, difficultyMode = 'any', doShuffle = true)
   const units = [...cases.values()].map(g => g.sort((a, b) => a.caseOrder - b.caseOrder)).concat(singles.map(q => [q]));
   if (doShuffle) shuffle(units);
   let chosen = [];
+  // Un bloc (cas clinique) n'est JAMAIS coupé par la limite N : il entre entier ou pas du tout ;
+  // s'il ne tient pas dans les places restantes, on continue avec des unités plus petites.
+  const fits = (u) => chosen.length + u.length <= N;
   if (difficultyMode === 'balanced') {
     // ~ 1/3 de chaque niveau si possible : ordonner les unités par niveau moyen puis piocher en alternance
     const buckets = { 1: [], 2: [], 3: [] };
@@ -1337,12 +1356,11 @@ function pickSessionQuestions(pool, N, difficultyMode = 'any', doShuffle = true)
     const order = [1, 2, 3]; let i = 0;
     while (chosen.length < N && (buckets[1].length || buckets[2].length || buckets[3].length)) {
       const b = buckets[order[i % 3]]; i++;
-      if (b.length) chosen.push(...b.shift());
+      if (b.length) { const u = b.shift(); if (fits(u)) chosen.push(...u); }
     }
   } else {
-    for (const u of units) { if (chosen.length >= N) break; chosen.push(...u); }
+    for (const u of units) { if (chosen.length >= N) break; if (fits(u)) chosen.push(...u); }
   }
-  chosen = chosen.slice(0, N);
   if (difficultyMode === 'progressive') {
     // ordre croissant de difficulté en gardant les cas groupés : trier les unités par niveau moyen
     const cs = new Map(); const out = [];
@@ -1356,12 +1374,17 @@ function pickSessionQuestions(pool, N, difficultyMode = 'any', doShuffle = true)
 
 app.post('/api/sessions/plan', h(async (req, res) => {
   const { tags = [], logic = 'or', count, durationMin, secondsPerQuestion = 60, marking = 'correct', excludeRecent = false, participants = 20, difficultyMode = 'any' } = req.body;
-  const pool = await filteredPool({ tags, logic, excludeRecent, difficultyMode }, req.space.id);
+  const caseReport = [];
+  const pool = await filteredPool({ tags, logic, excludeRecent, difficultyMode }, req.space.id, caseReport);
   const byDiff = { 1: pool.filter(q => q.difficulty === 1).length, 2: pool.filter(q => q.difficulty === 2).length, 3: pool.filter(q => q.difficulty === 3).length };
   const overheadPerQuestion = 15;
   const N = count || Math.max(1, Math.floor((durationMin * 60) / (secondsPerQuestion + overheadPerQuestion)));
   const alerts = [];
   if (pool.length < N) alerts.push({ type: 'not_enough_questions', available: pool.length, needed: N });
+  // cas cliniques écartés car incomplets dans le filtre (question non publiée ou hors mots-clés/difficulté)
+  for (const c of caseReport) alerts.push({ type: 'case_excluded', title: c.title, matched: c.matched, total: c.total });
+  // grilles thématiques : les questions y sont réparties par thème de ligne, un cas ne reste pas groupé
+  if (Array.isArray(req.body.thematicTags) && req.body.thematicTags.length && pool.some(q => q.caseId)) alerts.push({ type: 'thematic_cases' });
   const incomplete = pool.filter(q => q.options.filter(o => o?.trim()).length < 2 || !q.correct.length);
   if (incomplete.length) alerts.push({ type: 'incomplete_questions', ids: incomplete.map(q => q.id) });
   if (Array.isArray(req.body.thematicTags) && req.body.thematicTags.length) {
@@ -1521,7 +1544,8 @@ app.post('/api/sessions/:id/replace', h(async (req, res) => {
   let replacement = null;
   if (req.body?.withId) replacement = await rowToQuestion(await get('SELECT * FROM questions WHERE id = ?', [req.body.withId]));
   else {
-    const pool = (await filteredPool(params, row.space_id || req.space.id)).filter(q => !snap.some(x => x.id === q.id));
+    // remplacement aléatoire : jamais une question de cas clinique isolée (le bloc ne serait pas groupé)
+    const pool = (await filteredPool(params, row.space_id || req.space.id)).filter(q => !snap.some(x => x.id === q.id) && !q.caseId);
     replacement = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
   }
   if (!replacement) return res.status(400).json({ error: 'Aucune question de remplacement disponible' });
