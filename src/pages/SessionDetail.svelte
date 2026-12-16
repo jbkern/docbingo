@@ -50,6 +50,26 @@
     try { s = await api.post(`/api/sessions/${id}/replace`, { questionId: q.id }); }
     catch (e) { err = e.message; }
   }
+  // Remplacement choisi : l'animateur désigne lui-même la question qui prend la place (mêmes numéros de grille)
+  let pickFor = null; let pickList = []; let pickSearch = ''; let pickLoading = false; let pickErr = '';
+  async function openPicker(q) {
+    pickFor = q; pickSearch = ''; pickErr = ''; pickList = []; pickLoading = true;
+    try {
+      const inSession = new Set(s.questions.map(x => x.id));
+      pickList = (await api.get('/api/questions?status=published')).filter(x => !inSession.has(x.id));
+    } catch (e) { pickErr = e.message; }
+    pickLoading = false;
+  }
+  $: pickWord = pickSearch.trim().toLowerCase();
+  $: pickShown = !pickWord ? pickList : pickList.filter(c =>
+    c.statement.toLowerCase().includes(pickWord) ||
+    c.tags.some(tg => ('#' + tg).includes(pickWord)) ||
+    c.options.some(o => (o || '').toLowerCase().includes(pickWord)));
+  async function pick(c) {
+    pickErr = '';
+    try { s = await api.post(`/api/sessions/${id}/replace`, { questionId: pickFor.id, withId: c.id }); pickFor = null; }
+    catch (e) { pickErr = e.message; }
+  }
   function newSlide(afterIndex, type = 'title') { slideDraft = { afterIndex, type, title: '', text: '' }; }
   async function saveSlide() {
     const slides = [...(s.slides || []), slideDraft];
@@ -118,7 +138,7 @@
       <div class="kv"><span>{$t('snew.participation')}</span><b>{$t('part.' + (s.params.participation || 'mixed'))}</b></div>
       <div class="kv"><span>{$t('sdetail.marking')}</span><b>{s.params.marking === 'correct' ? $t('mark.correct') : $t('mark.luck')}</b></div>
       {#if (s.params.participation || 'mixed') !== 'paper'}<div class="kv"><span>{$t('snew.ranking')}</span><b>{$t('rank.' + (s.params.ranking || 'podium'))}</b></div>{/if}
-      <div class="kv"><span>{$t('sdetail.selection')}</span><b>{s.params.tags?.length ? s.params.tags.map(x => '#' + x).join(' ') : $t('sessions.random')}</b></div>
+      <div class="kv"><span>{$t('sdetail.selection')}</span><b>{s.params.mode === 'selection' ? $t('snew.manual') : s.params.tags?.length ? s.params.tags.map(x => '#' + x).join(' ') : $t('sessions.random')}</b></div>
       {#if s.state?.winners?.length}
         <div class="kv"><span>{$t('sdetail.winners')}</span><b>🏆 {s.state.winners.map(w => w.code).join(', ')}</b></div>
       {/if}
@@ -189,6 +209,7 @@
               <button class="btn small secondary" on:click={() => move(i, -1)} disabled={i === 0} title="↑">↑</button>
               <button class="btn small secondary" on:click={() => move(i, 1)} disabled={i === s.questions.length - 1} title="↓">↓</button>
               <button class="btn small secondary" on:click={() => replace(q)} title={$t('sdetail.replace')}>⟳</button>
+              <button class="btn small secondary" on:click={() => openPicker(q)} title={$t('sdetail.pick')}>🔍</button>
             </span>
           {/if}
         </div>
@@ -199,6 +220,34 @@
       {/each}
     </div>
   </div>
+
+  {#if pickFor}
+    <div class="modal-bg" on:click={() => (pickFor = null)}>
+      <div class="modal picker" on:click|stopPropagation>
+        <h2 style="margin-bottom:6px">{$t('sdetail.picktitle', { n: s.questions.findIndex(x => x.id === pickFor.id) + 1 })}</h2>
+        <div class="muted" style="margin-bottom:10px; line-height:1.45">« {pickFor.statement.slice(0, 140)}{pickFor.statement.length > 140 ? '…' : ''} »</div>
+        <input placeholder={$t('sdetail.picksearch')} bind:value={pickSearch} style="margin-bottom:8px" />
+        <div class="muted" style="font-size:12.5px; margin-bottom:8px; line-height:1.45">{$t('sdetail.pickhelp')}</div>
+        {#if pickErr}<div class="alert error" style="margin-bottom:8px">⚠️ {pickErr}</div>{/if}
+        <div class="picklist">
+          {#if pickLoading}<div class="muted">{$t('common.loading')}</div>
+          {:else if !pickShown.length}<div class="muted">{$t('sdetail.picknone')}</div>
+          {:else}
+            {#each pickShown as c (c.id)}
+              <button class="pickrow" on:click={() => pick(c)}>
+                <span class="grow">{c.statement}
+                  <span class="pickmeta">{['●'.repeat(c.difficulty || 2), c.caseId ? '🩺' : '', c.tags.map(tg => '#' + tg).join(' '), c.usedCount ? '· ' + c.usedCount + '× ' + $t('questions.used') : ''].filter(Boolean).join(' ')}</span></span>
+                <span class="tag" style="flex-shrink:0">✓ {c.correct.map(x => 'ABCDE'[x]).join('')}</span>
+              </button>
+            {/each}
+          {/if}
+        </div>
+        <div class="row" style="justify-content:flex-end; margin-top:12px">
+          <button class="btn secondary" on:click={() => (pickFor = null)}>{$t('common.cancel')}</button>
+        </div>
+      </div>
+    </div>
+  {/if}
 
   {#if slideDraft}
     <div class="modal-bg" on:click={() => (slideDraft = null)}>
@@ -228,6 +277,11 @@
   .addslide:hover { border-color: var(--accent); color: var(--accent); }
   .modal-bg { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 20px; }
   .modal { background: var(--panel); border-radius: 14px; padding: 22px 24px; max-width: 560px; width: 100%; }
+  .modal.picker { max-width: 720px; }
+  .picklist { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; }
+  .pickrow { display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.35; cursor: pointer; }
+  .pickrow:hover { border-color: var(--accent); }
+  .pickmeta { display: block; margin-top: 3px; font-size: 11.5px; color: var(--ink-dim); }
   .kv { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; border-bottom: 1px dashed var(--border); }
   .kv:last-child { border-bottom: none; }
   .kv span { color: var(--ink-dim); }

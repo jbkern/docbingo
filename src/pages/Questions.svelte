@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
 
@@ -68,6 +68,24 @@
     bulkMsg = $t('spaces.copied', { c: r.copied, s: r.skipped }); copyTarget = ''; selected = new Set();
     setTimeout(() => (bulkMsg = ''), 3500);
   }
+  // Créer une session avec exactement les questions cochées
+  import { setSessionSelection, takeSelectionForEdit } from '../lib/selection.js';
+  onMount(() => { const back = takeSelectionForEdit(); if (back) selected = new Set(back); }); // retour depuis « Nouvelle session »
+  function sessionFromSelection() {
+    if (!selected.size) return;
+    setSessionSelection([...selected]);
+    location.hash = '#/session-new';
+  }
+  // La barre de sélection est en haut de la liste : quand elle sort de l'écran, un rappel flottant la remplace
+  let bulkEl = null; let bulkVisible = true; let bulkIo = null;
+  function watchBulk(el) {
+    bulkIo?.disconnect(); bulkIo = null; bulkVisible = true;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    bulkIo = new IntersectionObserver(([e]) => (bulkVisible = e.isIntersecting));
+    bulkIo.observe(el);
+  }
+  $: watchBulk(bulkEl);
+  onDestroy(() => bulkIo?.disconnect());
   function letters(q) { return q.correct.map(i => 'ABCDE'[i]).join(', '); }
 </script>
 
@@ -150,13 +168,14 @@
 </div>
 
 {#if questions.length}
-  <div class="bulk" class:active={selected.size}>
+  <div class="bulk" class:active={selected.size} bind:this={bulkEl}>
     <label class="chk"><input type="checkbox" checked={selected.size === questions.length && questions.length > 0} indeterminate={selected.size > 0 && selected.size < questions.length} on:change={selectAll} /> <span>{$t('bulk.selectall')}</span></label>
     <span class="muted" style="font-size:12.5px">{selected.size} {$t('bulk.selected')}</span>
     {#if selected.size}
       <input placeholder={$t('bulk.add')} bind:value={bulkAdd} style="max-width:220px" />
       <input placeholder={$t('bulk.remove')} bind:value={bulkRemove} style="max-width:220px" />
       <button class="btn small" on:click={applyBulk} disabled={!bulkAdd.trim() && !bulkRemove.trim()}>{$t('bulk.apply')}</button>
+      <button class="btn small" on:click={sessionFromSelection} title={$t('bulk.newsessionhint')}>🎯 {$t('bulk.newsession')}</button>
       {#if spaces.length}
         <select bind:value={copyTarget} style="width:auto; max-width:200px">
           <option value="">{$t('spaces.copyto')}</option>
@@ -167,6 +186,14 @@
       <button class="btn small secondary" on:click={() => (selected = new Set())}>{$t('common.cancel')}</button>
     {/if}
     {#if bulkMsg}<span style="color:var(--ok); font-weight:800">{bulkMsg}</span>{/if}
+  </div>
+{/if}
+
+{#if selected.size && !bulkVisible}
+  <div class="selfloat">
+    <span>{selected.size} {$t('bulk.selected')}</span>
+    <button class="btn small" on:click={sessionFromSelection} title={$t('bulk.newsessionhint')}>🎯 {$t('bulk.newsession')}</button>
+    <button class="btn small secondary" on:click={() => bulkEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })} title={$t('bulk.totop')}>↑</button>
   </div>
 {/if}
 
@@ -223,6 +250,10 @@
   .qcard.sel { outline: 2px solid var(--accent-2); }
   .bulk { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--border); }
   .bulk.active { background: var(--panel); border-style: solid; }
+  /* rappel flottant de la sélection, affiché quand la barre ci-dessus est sortie de l'écran */
+  .selfloat { position: fixed; left: 12px; right: 12px; bottom: 16px; margin: 0 auto; width: fit-content; max-width: calc(100vw - 24px); z-index: 50; display: flex; gap: 10px; align-items: center;
+    padding: 8px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(0,0,0,.22); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  @media (max-width: 560px) { .selfloat { white-space: normal; border-radius: 14px; gap: 8px; } }
   .chk { display: flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 700; margin: 0; }
   .chk input { width: 18px; height: 18px; }
   .cnt { background: var(--danger); color: #fff; border-radius: 999px; padding: 1px 7px; font-size: 11px; margin-left: 4px; }

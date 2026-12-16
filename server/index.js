@@ -1309,12 +1309,21 @@ function shuffle(a) {
 
 /* Un cas clinique entre dans le pool ENTIER ou pas du tout : si une de ses questions
    (hors corbeille) n'est pas publiée ou ne passe pas les filtres (mots-clés, difficulté fixe,
-   « jamais utilisées »), le cas complet est écarté — et signalé via `report` au planificateur. */
+   « jamais utilisées »), le cas complet est écarté — et signalé via `report` au planificateur.
+   Sélection manuelle (`params.questionIds`) : seules ces questions entrent, et elles priment sur les
+   filtres (mots-clés, « jamais utilisées », difficulté fixe) ; elles doivent rester publiées, hors
+   corbeille et dans l'espace, et la règle « cas entier ou pas du tout » s'applique toujours. */
+const manualIds = (params) => {
+  const ids = Array.isArray(params?.questionIds) ? [...new Set(params.questionIds.map(Number).filter(Number.isInteger))] : [];
+  return ids.length ? ids : null;
+};
 async function filteredPool(params, spaceId, report = null) {
   const pool = await allQuestions(true, spaceId);
   const wanted = (params.tags || []).map(t => t.trim().toLowerCase()).filter(Boolean);
   const dm = params.difficultyMode || 'any';
+  const manual = manualIds(params); const manualSet = manual && new Set(manual);
   const match = (q) => {
+    if (manualSet) return manualSet.has(q.id);
     if (wanted.length && !((params.tagLogic || params.logic) === 'and'
       ? wanted.every(t => q.tags.includes(t)) : wanted.some(t => q.tags.includes(t)))) return false;
     if (params.excludeRecent && q.usedCount !== 0) return false;
@@ -1375,14 +1384,20 @@ function pickSessionQuestions(pool, N, difficultyMode = 'any', doShuffle = true)
 app.post('/api/sessions/plan', h(async (req, res) => {
   const { tags = [], logic = 'or', count, durationMin, secondsPerQuestion = 60, marking = 'correct', excludeRecent = false, participants = 20, difficultyMode = 'any' } = req.body;
   const caseReport = [];
-  const pool = await filteredPool({ tags, logic, excludeRecent, difficultyMode }, req.space.id, caseReport);
+  const manual = manualIds(req.body); // sélection manuelle : toutes les questions valides entrent, N = leur nombre
+  const pool = await filteredPool({ tags, logic, excludeRecent, difficultyMode, questionIds: manual }, req.space.id, caseReport);
   const byDiff = { 1: pool.filter(q => q.difficulty === 1).length, 2: pool.filter(q => q.difficulty === 2).length, 3: pool.filter(q => q.difficulty === 3).length };
   const overheadPerQuestion = 15;
-  const N = count || Math.max(1, Math.floor((durationMin * 60) / (secondsPerQuestion + overheadPerQuestion)));
+  const N = manual ? pool.length : (count || Math.max(1, Math.floor((durationMin * 60) / (secondsPerQuestion + overheadPerQuestion))));
   const alerts = [];
-  if (pool.length < N) alerts.push({ type: 'not_enough_questions', available: pool.length, needed: N });
-  // cas cliniques écartés car incomplets dans le filtre (question non publiée ou hors mots-clés/difficulté)
-  for (const c of caseReport) alerts.push({ type: 'case_excluded', title: c.title, matched: c.matched, total: c.total });
+  if (!manual && pool.length < N) alerts.push({ type: 'not_enough_questions', available: pool.length, needed: N });
+  if (manual) {
+    // questions choisies mais indisponibles : brouillon/proposée, corbeille, autre espace, supprimée
+    const missing = manual.length - pool.length - caseReport.reduce((a, c) => a + c.matched, 0);
+    if (missing > 0) alerts.push({ type: 'selection_unavailable', n: missing });
+  }
+  // cas cliniques écartés car incomplets dans le filtre (question non publiée ou hors mots-clés/difficulté/sélection)
+  for (const c of caseReport) alerts.push({ type: 'case_excluded', title: c.title, matched: c.matched, total: c.total, manual: !!manual });
   // grilles thématiques : les questions y sont réparties par thème de ligne, un cas ne reste pas groupé
   if (Array.isArray(req.body.thematicTags) && req.body.thematicTags.length && pool.some(q => q.caseId)) alerts.push({ type: 'thematic_cases' });
   const incomplete = pool.filter(q => q.options.filter(o => o?.trim()).length < 2 || !q.correct.length);
@@ -1442,8 +1457,13 @@ app.post('/api/sessions', h((req, res) => createSession(req, res)));
 async function createSession(req, res) {
   const { name, params } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Nom requis' });
+  // Sélection manuelle : toutes les questions choisies encore disponibles entrent (N = leur nombre)
+  const manual = manualIds(params);
+  if (manual) { params.questionIds = manual; params.mode = 'selection'; } else delete params.questionIds;
   let pool = await filteredPool(params, req.space.id);
-  const N = params.questionCount;
+  if (manual && !pool.length) return res.status(400).json({ error: 'Aucune question de la sélection n\'est disponible (publiée, hors corbeille, dans cet espace).' });
+  const N = manual ? pool.length : params.questionCount;
+  if (manual) params.questionCount = N;
   if (pool.length < N) return res.status(400).json({ error: `Pas assez de questions : ${pool.length} disponibles pour ${N} demandées.` });
   const k = params.gridSize;
   let chosen; let thematicRows = null;
@@ -1477,6 +1497,8 @@ async function createSession(req, res) {
       chosen = pickSessionQuestions(pool, N, params.difficultyMode || 'any');
     }
   }
+  // une grille k×k a besoin d'au moins k² questions, sinon ses lignes seraient incomplètes
+  if (chosen.length < k * k) return res.status(400).json({ error: `Pas assez de questions pour une grille ${k}×${k} : ${chosen.length} dans la session, ${k * k} au minimum.` });
   const total = params.participants + Math.max(2, Math.ceil(params.participants * (params.reservePct ?? 10) / 100));
   const seen = new Set();
   const gridsCells = [];
@@ -1542,10 +1564,19 @@ app.post('/api/sessions/:id/replace', h(async (req, res) => {
   const idx = snap.findIndex(q => q.id === Number(req.body?.questionId));
   if (idx < 0) return res.status(404).json({ error: 'question_not_in_session' });
   let replacement = null;
-  if (req.body?.withId) replacement = await rowToQuestion(await get('SELECT * FROM questions WHERE id = ?', [req.body.withId]));
-  else {
-    // remplacement aléatoire : jamais une question de cas clinique isolée (le bloc ne serait pas groupé)
-    const pool = (await filteredPool(params, row.space_id || req.space.id)).filter(q => !snap.some(x => x.id === q.id) && !q.caseId);
+  const spaceId = row.space_id || req.space.id;
+  if (req.body?.withId != null) {
+    // remplacement choisi par l'animateur : question publiée du même espace, hors corbeille, pas déjà dans la session
+    const cand = await getQuestion(Number(req.body.withId));
+    if (!cand || cand.deletedAt || cand.status !== 'published' || (cand.spaceId != null && cand.spaceId !== spaceId))
+      return res.status(400).json({ error: 'Cette question n\'est pas disponible (publiée, hors corbeille, dans cet espace).' });
+    if (snap.some(x => x.id === cand.id)) return res.status(400).json({ error: 'Cette question est déjà dans la session.' });
+    replacement = cand;
+  } else {
+    // remplacement aléatoire : jamais une question de cas clinique isolée (le bloc ne serait pas groupé).
+    // Session en sélection manuelle : la sélection est déjà toute dans la session → on pioche dans toute la banque.
+    const base = manualIds(params) ? { ...params, questionIds: null, tags: [] } : params;
+    const pool = (await filteredPool(base, spaceId)).filter(q => !snap.some(x => x.id === q.id) && !q.caseId);
     replacement = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
   }
   if (!replacement) return res.status(400).json({ error: 'Aucune question de remplacement disponible' });

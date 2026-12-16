@@ -2,10 +2,12 @@
   import { onMount } from 'svelte';
   import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
+  import { takeSessionSelection, keepSelectionForEdit } from '../lib/selection.js';
 
   let allTags = [];
   let name = '';
-  let mode = 'random';            // 'random' | 'theme'
+  let mode = 'random';            // 'random' | 'theme' | 'selection' (questions cochées dans la banque)
+  let selectionIds = [];          // sélection manuelle transmise par la banque de questions
   let tags = [];
   let tagLogic = 'or';
   let sizing = 'count';           // 'count' | 'duration'
@@ -31,7 +33,16 @@
   let creating = false;
   let error = '';
 
-  onMount(async () => { allTags = await api.get('/api/tags'); refreshPlan(); });
+  onMount(async () => {
+    const sel = takeSessionSelection();
+    if (sel) { selectionIds = sel; mode = 'selection'; }
+    allTags = await api.get('/api/tags'); refreshPlan();
+  });
+  function setMode(m) {
+    // une difficulté fixe filtrerait la sélection manuelle : sans objet dans ce mode
+    if (m === 'selection' && ['1', '2', '3'].includes(difficultyMode)) difficultyMode = 'any';
+    mode = m; refreshPlan();
+  }
 
   function toggleTag(n) {
     tags = tags.includes(n) ? tags.filter(x => x !== n) : [...tags, n];
@@ -47,9 +58,10 @@
         plan = await api.post('/api/sessions/plan', {
           tags: mode === 'theme' ? tags : [],
           logic: tagLogic,
+          questionIds: mode === 'selection' ? selectionIds : null,
           count: sizing === 'count' ? questionCount : null,
           durationMin: sizing === 'duration' ? durationMin : null,
-          secondsPerQuestion, marking, excludeRecent, participants, difficultyMode,
+          secondsPerQuestion, marking, excludeRecent: mode === 'selection' ? false : excludeRecent, participants, difficultyMode,
           thematicTags: thematic ? thematicTags : []
         });
       } catch (e) { plan = null; }
@@ -58,7 +70,9 @@
   }
 
   $: effectiveGrid = gridSize || plan?.recommended || 4;
-  $: alertsBlocking = plan?.alerts?.some(a => a.type === 'not_enough_questions') || (thematic && thematicTags.length !== effectiveGrid);
+  // une grille k×k a besoin d'au moins k² questions (sinon ses lignes seraient incomplètes)
+  $: gridTooBig = !!plan && plan.questionCount < effectiveGrid * effectiveGrid;
+  $: alertsBlocking = plan?.alerts?.some(a => a.type === 'not_enough_questions') || gridTooBig || (thematic && thematicTags.length !== effectiveGrid);
 
   async function create() {
     error = '';
@@ -68,9 +82,10 @@
         name,
         params: {
           mode, tags: mode === 'theme' ? tags : [], tagLogic,
+          ...(mode === 'selection' ? { questionIds: selectionIds } : {}),
           questionCount: plan.questionCount, secondsPerQuestion,
           participants, gridSize: effectiveGrid, marking, afterBingoDefault, ranking,
-          excludeRecent, reservePct: 10, notes: notes.trim() || null, sounds, animations, difficultyMode,
+          excludeRecent: mode === 'selection' ? false : excludeRecent, reservePct: 10, notes: notes.trim() || null, sounds, animations, difficultyMode,
           spaced, thematic: thematic && thematicTags.length === effectiveGrid, thematicTags: thematic ? thematicTags : [], participation
         }
       });
@@ -88,7 +103,8 @@
     if (a.type === 'not_enough_questions') return $t('snew.alert.notenough', { a: a.available, n: a.needed });
     if (a.type === 'incomplete_questions') return $t('snew.alert.incomplete', { n: a.ids.length });
     if (a.type === 'few_questions_for_grid') return $t('snew.alert.fewq', { k: a.gridSize });
-    if (a.type === 'case_excluded') return $t('snew.alert.caseexcluded', { t: a.title, m: a.matched, n: a.total });
+    if (a.type === 'case_excluded') return $t(a.manual ? 'snew.alert.casepartial' : 'snew.alert.caseexcluded', { t: a.title, m: a.matched, n: a.total });
+    if (a.type === 'selection_unavailable') return $t('snew.alert.selunavailable', { n: a.n });
     if (a.type === 'thematic_cases') return $t('snew.alert.themcases');
     return JSON.stringify(a);
   }
@@ -111,12 +127,21 @@
     <div>
       <label>{$t('snew.selection')}</label>
       <div class="row" style="gap:8px">
-        <button class="btn small" class:secondary={mode !== 'random'} on:click={() => { mode = 'random'; refreshPlan(); }}>🎲 {$t('snew.random')}</button>
-        <button class="btn small" class:secondary={mode !== 'theme'} on:click={() => { mode = 'theme'; refreshPlan(); }}># {$t('snew.bytheme')}</button>
-        <label class="row" style="gap:6px; margin:0; text-transform:none; font-size:13px; width:auto">
-          <input type="checkbox" bind:checked={excludeRecent} on:change={refreshPlan} style="width:auto" /> {$t('snew.excluderecent')}
-        </label>
+        {#if selectionIds.length}
+          <button class="btn small" class:secondary={mode !== 'selection'} on:click={() => setMode('selection')}>🎯 {$t('snew.manual')} ({selectionIds.length})</button>
+        {/if}
+        <button class="btn small" class:secondary={mode !== 'random'} on:click={() => setMode('random')}>🎲 {$t('snew.random')}</button>
+        <button class="btn small" class:secondary={mode !== 'theme'} on:click={() => setMode('theme')}># {$t('snew.bytheme')}</button>
+        {#if mode !== 'selection'}
+          <label class="row" style="gap:6px; margin:0; text-transform:none; font-size:13px; width:auto">
+            <input type="checkbox" bind:checked={excludeRecent} on:change={refreshPlan} style="width:auto" /> {$t('snew.excluderecent')}
+          </label>
+        {/if}
       </div>
+      {#if mode === 'selection'}
+        <div class="muted" style="margin-top:8px; line-height:1.5">{$t('snew.manualdesc', { n: selectionIds.length })}
+          <a href="#/questions" on:click={() => keepSelectionForEdit(selectionIds)}>{$t('snew.manualedit')}</a></div>
+      {/if}
       {#if mode === 'theme'}
         <div class="row" style="gap:6px; margin-top:10px">
           {#each allTags as tag}
@@ -136,12 +161,17 @@
 
     <div>
       <label>{$t('snew.sizing')}</label>
-      <div class="row" style="gap:8px; margin-bottom:10px">
-        <button class="btn small" class:secondary={sizing !== 'count'} on:click={() => { sizing = 'count'; refreshPlan(); }}>{$t('snew.bycount')}</button>
-        <button class="btn small" class:secondary={sizing !== 'duration'} on:click={() => { sizing = 'duration'; refreshPlan(); }}>{$t('snew.byduration')}</button>
-      </div>
+      {#if mode !== 'selection'}
+        <div class="row" style="gap:8px; margin-bottom:10px">
+          <button class="btn small" class:secondary={sizing !== 'count'} on:click={() => { sizing = 'count'; refreshPlan(); }}>{$t('snew.bycount')}</button>
+          <button class="btn small" class:secondary={sizing !== 'duration'} on:click={() => { sizing = 'duration'; refreshPlan(); }}>{$t('snew.byduration')}</button>
+        </div>
+      {/if}
       <div class="row">
-        {#if sizing === 'count'}
+        {#if mode === 'selection'}
+          <div><label for="qm" style="text-transform:none">{$t('snew.qcount')}</label>
+            <input id="qm" type="number" value={plan?.questionCount ?? selectionIds.length} disabled style="width:100px" /></div>
+        {:else if sizing === 'count'}
           <div><label for="qc" style="text-transform:none">{$t('snew.qcount')}</label>
             <input id="qc" type="number" min="5" max="200" bind:value={questionCount} on:input={refreshPlan} style="width:100px" /></div>
         {:else}
@@ -151,14 +181,14 @@
         <div><label for="spq" style="text-transform:none">{$t('snew.timeperq')}</label>
           <input id="spq" type="number" min="10" max="600" step="5" bind:value={secondsPerQuestion} on:input={refreshPlan} style="width:100px" /></div>
         <div><label for="pp" style="text-transform:none">{$t('snew.participants')}</label>
-          <input id="pp" type="number" min="1" max="500" bind:value={participants} style="width:100px" /></div>
+          <input id="pp" type="number" min="1" max="500" bind:value={participants} on:input={refreshPlan} style="width:100px" /></div>
       </div>
     </div>
 
     <div>
       <label>{$t('snew.difficulty')}</label>
       <div class="row" style="gap:6px">
-        {#each ['any', 'balanced', 'progressive', '1', '2', '3'] as m}
+        {#each (mode === 'selection' ? ['any', 'balanced', 'progressive'] : ['any', 'balanced', 'progressive', '1', '2', '3']) as m}
           <button class="btn small" class:secondary={difficultyMode !== m} on:click={() => { difficultyMode = m; refreshPlan(); }}>{$t('diffmode.' + m)}</button>
         {/each}
       </div>
@@ -274,11 +304,14 @@
       {/if}
     </div>
 
+    {#if gridTooBig}
+      <div class="alert error">⚠️ {$t('snew.alert.gridtoobig', { k: effectiveGrid, n: effectiveGrid * effectiveGrid, a: plan.questionCount })}</div>
+    {/if}
     {#if plan?.alerts?.length}
       {#each plan.alerts as a}
         <div class="alert {a.type === 'not_enough_questions' ? 'error' : 'warn'}">⚠️ {alertText(a)}</div>
       {/each}
-    {:else if plan}
+    {:else if plan && !gridTooBig}
       <div class="alert ok">✓ {$t('snew.allgreen')}</div>
     {/if}
 

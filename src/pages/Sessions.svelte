@@ -50,7 +50,7 @@
             <span class="tag" style="background:color-mix(in srgb, {statusColor[s.status]} 16%, var(--panel)); color:var(--ink)">{$t('status.' + s.status)}</span>
             <span class="muted">{s.questionOrder.length} {$t('sessions.qword')} · {s.gridCount} {$t('sessions.gword')} ({s.params.gridSize}×{s.params.gridSize})</span>
             <span class="muted">{s.params.marking === 'correct' ? $t('mark.correct') : $t('mark.luck')}</span>
-            {#if s.params.tags?.length}<span class="muted">{s.params.tags.map(x => '#' + x).join(' ')}</span>{/if}
+            {#if s.params.mode === 'selection'}<span class="muted">🎯 {$t('snew.manual')}</span>{:else if s.params.tags?.length}<span class="muted">{s.params.tags.map(x => '#' + x).join(' ')}</span>{/if}
             <span class="muted">{new Date(s.createdAt + 'Z').toLocaleDateString('fr-CH')}</span>
             {#if realDuration(s)}<span class="muted">{$t('sessions.realduration')} : {realDuration(s)} min</span>{/if}
             {#if s.state?.winners?.length}<span class="tag" style="background:var(--warn); color:#3a2703">🏆 {s.state.winners.map(w => w.code).join(', ')}</span>{/if}
