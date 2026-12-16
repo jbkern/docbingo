@@ -10,6 +10,59 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.use(express.json({ limit: '4mb' }));
 
+/* ---------- Jauge d'hébergement : bande passante sortante auto-mesurée ----------
+   Compte les octets réellement écrits sur le socket pour chaque réponse (en-têtes compris),
+   cumule par mois dans settings('bandwidth') et alerte les admins par email à 80 % puis 95 %
+   du quota du plan gratuit Render. Approximation basse : le trafic des builds/déploiements
+   n'est pas compté. Lecture seule pour les visiteurs — rien d'autre n'est enregistré. */
+const BW_LIMIT = 5e9; // 5 Go / mois (Render free)
+const bwKey = (d = new Date()) => d.toISOString().slice(0, 7); // AAAA-MM
+let bwMonth = null, bwBytes = 0, bwPending = 0, bwLastFlush = Date.now(), bwFlushing = false;
+async function bwInit() { bwMonth = bwKey(); bwBytes = (await getSetting('bandwidth', {}))[bwMonth] || 0; }
+async function bwFlush() {
+  if (bwFlushing || !bwPending) return;
+  bwFlushing = true;
+  try {
+    const add = bwPending; bwPending = 0; bwLastFlush = Date.now();
+    const map = await getSetting('bandwidth', {});
+    const m = bwKey();
+    if (m !== bwMonth) { bwMonth = m; bwBytes = map[m] || 0; } // changement de mois
+    bwBytes += add;
+    map[bwMonth] = bwBytes;
+    await setSetting('bandwidth', Object.fromEntries(Object.entries(map).sort().slice(-12)));
+    await bwAlert();
+  } catch (e) { console.error('jauge bande passante :', e.message); }
+  finally { bwFlushing = false; }
+}
+async function bwAlert() {
+  if (!mailReady()) return;
+  const pct = (bwBytes / BW_LIMIT) * 100;
+  const stage = pct >= 95 ? 95 : pct >= 80 ? 80 : 0;
+  if (!stage) return;
+  const st = await getSetting('bandwidth_alert', {});
+  if (st.month === bwMonth && (st.stage || 0) >= stage) return;
+  await setSetting('bandwidth_alert', { month: bwMonth, stage, at: new Date().toISOString() });
+  const gb = (bwBytes / 1e9).toFixed(2);
+  const lang = (await getSetting('app', {})).lang || 'fr';
+  const T = {
+    fr: { s: `DocBingo — bande passante à ${stage} % du quota mensuel`, b: (n) => `Bonjour ${n},\n\nL'hébergement de docbingo.ch a servi environ ${gb} Go ce mois-ci, soit au moins ${stage} % du quota gratuit de Render (5 Go/mois).\n\nAu-delà du quota : suspension du site si aucune carte n'est enregistrée chez Render, simple facturation (~0,15 $/Go) sinon. Détails dans Réglages → Hébergement.\n\n(Mesure effectuée par l'application — approximation basse.)` },
+    en: { s: `DocBingo — bandwidth at ${stage}% of the monthly quota`, b: (n) => `Hello ${n},\n\ndocbingo.ch has served about ${gb} GB this month, i.e. at least ${stage}% of Render's free quota (5 GB/month).\n\nBeyond the quota: the site is suspended if no card is registered with Render, otherwise simply billed (~$0.15/GB). Details in Settings → Hosting.\n\n(Measured by the application — a low approximation.)` },
+    de: { s: `DocBingo — Bandbreite bei ${stage} % des Monatskontingents`, b: (n) => `Hallo ${n},\n\ndocbingo.ch hat diesen Monat rund ${gb} GB ausgeliefert, also mindestens ${stage} % des Gratis-Kontingents von Render (5 GB/Monat).\n\nÜber dem Kontingent: Ohne hinterlegte Karte bei Render wird die Site ausgesetzt, sonst einfach verrechnet (~0,15 $/GB). Details unter Einstellungen → Hosting.\n\n(Von der Anwendung gemessen — eine untere Näherung.)` },
+  }[lang];
+  for (const a of await all("SELECT email, name FROM users WHERE role = 'admin' AND active = 1")) {
+    try { await sendMail(a.email, T.s, T.b(a.name)); } catch (e) { console.error('alerte bande passante (email) :', e.message); }
+  }
+}
+app.use((req, res, next) => {
+  const sock = req.socket; const start = sock.bytesWritten;
+  res.once('close', () => {
+    bwPending += Math.max(0, sock.bytesWritten - start);
+    if (bwPending >= 65536 || Date.now() - bwLastFlush > 60000) bwFlush();
+  });
+  next();
+});
+setInterval(() => bwFlush(), 60000).unref();
+
 await initSchema();
 
 /* Wrapper: route async avec gestion d'erreur */
@@ -40,6 +93,7 @@ async function ensureAdmin() {
 }
 await ensureAdmin();
 await ensureSpaces();
+await bwInit();
 async function authEnabled() { return (await get('SELECT COUNT(*) AS c FROM users WHERE active = 1')).c > 0; }
 async function userFromReq(req) {
   const t = req.headers['x-docbingo-token']; if (!t) return null;
@@ -1669,6 +1723,22 @@ app.get('/api/sessions/:id/verify/:code', h(async (req, res) => {
     })
   }));
   res.json({ code: grid.code, cells: grid.cells, asked, lines: withAnswers, askedCount });
+}));
+
+/* ---------- Jauge d'hébergement (admin) ---------- */
+app.get('/api/hosting', adminOnly, h(async (req, res) => {
+  const map = await getSetting('bandwidth', {});
+  const m = bwKey();
+  const used = (bwMonth === m ? bwBytes : (map[m] || 0)) + bwPending;
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const frac = (now.getDate() - 1 + now.getHours() / 24) / daysInMonth;
+  res.json({
+    month: m, bytes: used, limit: BW_LIMIT,
+    projection: frac > 0.03 ? Math.round(used / frac) : null,
+    months: map, alert: await getSetting('bandwidth_alert', {}),
+    mailEnabled: mailReady()
+  });
 }));
 
 /* ---------- Settings ---------- */

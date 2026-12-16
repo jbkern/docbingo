@@ -2,6 +2,12 @@
    La première entrée définit aussi le numéro de version affiché dans l'application. */
 export const CHANGELOG = [
   {
+    v: '0.19', date: '2026-12-16',
+    fr: ["Jauge d'hébergement dans les Réglages (admin) : la bande passante servie est mesurée par l'application et cumulée par mois — barre de progression sur le quota gratuit de Render (5 Go/mois) avec repères 80/95 %, projection de fin de mois, mois précédent, et alerte email automatique aux administrateur·trices à 80 % puis 95 %. De quoi voir venir, sans jamais découvrir un site suspendu."],
+    en: ['Hosting gauge in Settings (admin): served bandwidth is measured by the application and accumulated per month — progress bar against Render’s free quota (5 GB/month) with 80/95% marks, end-of-month projection, previous month, and automatic email alerts to administrators at 80% then 95%. See it coming — never discover a suspended site.'],
+    de: ['Hosting-Anzeige in den Einstellungen (Admin): Die ausgelieferte Bandbreite wird von der Anwendung gemessen und monatlich kumuliert — Fortschrittsbalken gegen das Gratis-Kontingent von Render (5 GB/Monat) mit 80/95-%-Marken, Monatsend-Prognose, Vormonat und automatischer E-Mail-Warnung an Administrator/innen bei 80 % und 95 %. Kommen sehen — nie eine ausgesetzte Site entdecken.']
+  },
+  {
     v: '0.18', date: '2026-12-16',
     fr: ["Démo publique en libre accès (#/essai, bouton « 🎮 Essayer la démo » sur la page d'accueil) : une mini-partie solo sans compte — 9 questions de la série #démonstration, grille 3×3 qui se coche à chaque bonne réponse, explication après chaque question, BINGO et score final. Rien n'est enregistré ; seules les questions publiées d'espaces partagés portant le mot-clé #démonstration y apparaissent."],
     en: ['Open public demo (#/essai, “🎮 Try the demo” button on the landing page): a solo mini-game without an account — 9 questions from the #démonstration series, a 3×3 card that ticks on every correct answer, explanation after each question, BINGO and final score. Nothing is recorded; only published questions from shared workspaces tagged #démonstration appear there.'],

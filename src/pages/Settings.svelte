@@ -75,12 +75,20 @@
     const blob = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
     a.download = 'docbingo-' + (collTags.trim().replace(/[^a-z0-9]+/gi, '-') || 'complete') + (fmt === 'gift' ? '.gift' : '-qti.zip'); a.click();
   }
+  /* Jauge d'hébergement (bande passante Render, auto-mesurée) */
+  let host = null;
+  async function loadHost() { if (isAdmin) try { host = await api.get('/api/hosting'); } catch {} }
+  const gb = (b) => (b / 1e9).toFixed(b >= 1e8 ? 2 : 3);
+  $: hostPct = host ? Math.min(100, Math.round((host.bytes / host.limit) * 100)) : 0;
+  $: hostColor = hostPct >= 95 ? 'var(--danger)' : hostPct >= 80 ? 'var(--warn)' : hostPct >= 60 ? 'var(--accent-2)' : 'var(--ok)';
+  $: prevMonth = host ? Object.entries(host.months || {}).filter(([k]) => k < host.month).sort().pop() : null;
+
   let saved = false;
   let aiEnabled = false;
   let aiKey = '';
   let aiSaved = false;
-  onMount(async () => { aiEnabled = (await api.get('/api/ai/status')).enabled; loadUsers(); loadSpaces(); try { allTags = await api.get('/api/tags'); } catch {} });
-  $: if (user) { loadUsers(); loadSpaces(); }
+  onMount(async () => { aiEnabled = (await api.get('/api/ai/status')).enabled; loadUsers(); loadSpaces(); loadHost(); try { allTags = await api.get('/api/tags'); } catch {} });
+  $: if (user) { loadUsers(); loadSpaces(); loadHost(); }
   async function saveKey() {
     const r = await api.put('/api/ai/key', { key: aiKey });
     aiEnabled = r.enabled; aiKey = ''; aiSaved = true; setTimeout(() => (aiSaved = false), 1800);
@@ -155,6 +163,29 @@
     <div class="alert ok">🔑 {$t('acct.temp', { e: lastTemp.email })} <b style="font-family:ui-monospace,monospace; font-size:16px">{lastTemp.password}</b> — {$t('acct.temphint')}</div>
   {/if}
 </div>
+
+{#if host}
+<div class="card" style="display:flex; flex-direction:column; gap:12px; max-width:640px; margin-bottom:14px">
+  <h2>📡 {$t('host.title')}</h2>
+  <div>
+    <div class="row" style="justify-content:space-between; font-size:14px; margin-bottom:6px">
+      <b>{$t('host.used', { u: gb(host.bytes), l: Math.round(host.limit / 1e9), p: hostPct })}</b>
+      <span class="muted">{host.month}</span>
+    </div>
+    <div class="bwbar"><div class="bwfill" style="width:{hostPct}%; background:{hostColor}"></div>
+      <div class="bwmark" style="left:80%"></div><div class="bwmark" style="left:95%"></div></div>
+    <div class="row" style="justify-content:space-between; margin-top:6px; font-size:12.5px" class:muted={true}>
+      {#if host.projection}<span>📈 {$t('host.proj', { x: gb(host.projection) })}</span>{:else}<span></span>{/if}
+      {#if prevMonth}<span>{$t('host.prev', { m: prevMonth[0], x: gb(prevMonth[1]) })}</span>{/if}
+    </div>
+  </div>
+  {#if host.alert?.month === host.month && host.alert.stage}
+    <div class="alert warn">⚠️ {$t('host.alerted', { s: host.alert.stage })}</div>
+  {/if}
+  <div class="muted" style="font-size:12.5px; line-height:1.55">{$t('host.note', { ok: host.mailEnabled ? '✓' : '✗' })}</div>
+  <div class="muted" style="font-size:12.5px; line-height:1.55">💳 {$t('host.card')}</div>
+</div>
+{/if}
 
 <div class="card" style="display:flex; flex-direction:column; gap:14px; max-width:640px; margin-bottom:14px">
   <h2>🗂️ {$t('spaces.title')}</h2>
@@ -312,6 +343,9 @@
 <style>
   .utbl { width: 100%; border-collapse: collapse; font-size: 13.5px; } .utbl th, .utbl td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--border); } .utbl th { color: var(--ink-dim); font-size: 11.5px; text-transform: uppercase; }
   .utbl tr.inactive td { opacity: .45; }
+  .bwbar { position: relative; height: 16px; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); overflow: hidden; }
+  .bwfill { height: 100%; border-radius: 999px; transition: width .4s; min-width: 3px; }
+  .bwmark { position: absolute; top: 0; bottom: 0; width: 2px; background: color-mix(in srgb, var(--ink) 25%, transparent); }
   .space-row { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); overflow: hidden; }
   .space-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: none; border: none; cursor: pointer; color: var(--ink); font-size: 14px; }
   .theme-opt {
