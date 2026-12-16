@@ -60,6 +60,9 @@ const fr = {
 
   'nav.stats': 'Statistiques',
   'play.joinhint': 'Participez sur votre smartphone :', 'play.connected': 'connecté(s)', 'play.report': 'Résultats',
+  'lobby.soon': 'La partie va bientôt commencer', 'lobby.count': '{n} questions',
+  'lobby.s1': 'Scannez le QR code — ou ouvrez l\'adresse et saisissez le code', 'lobby.s2': 'Indiquez votre prénom', 'lobby.s3': 'Votre grille s\'affiche : jouez !',
+  'lobby.paper': 'Grille papier : prenez une grille et un stylo — cochez vos numéros à la main.',
   'play.bonus': 'Bonus', 'play.bonushint': 'Question éclair : bonne réponse = un joker (case libre)', 'play.bonusopen': 'réponses ouvertes', 'play.bonusrevealed': 'réponse affichée',
   'play.bonusrule': 'bonne réponse = 1 joker (case libre au choix)', 'play.bonusclose': 'Fermer le bonus', 'play.bonusopenpublic': 'répondez sur votre smartphone !',
   'play.report.podium': 'Podium',
@@ -299,6 +302,9 @@ const en = {
 
   'nav.stats': 'Statistics',
   'play.joinhint': 'Join on your phone:', 'play.connected': 'connected', 'play.report': 'Results',
+  'lobby.soon': 'Starting soon', 'lobby.count': '{n} questions',
+  'lobby.s1': 'Scan the QR code — or open the address and enter the code', 'lobby.s2': 'Type your first name', 'lobby.s3': 'Your card appears: play!',
+  'lobby.paper': 'Paper card: take a card and a pen — tick your numbers by hand.',
   'play.bonus': 'Bonus', 'play.bonushint': 'Flash question: correct answer = a joker (free cell)', 'play.bonusopen': 'answers open', 'play.bonusrevealed': 'answer shown',
   'play.bonusrule': 'correct answer = 1 joker (free cell of your choice)', 'play.bonusclose': 'Close bonus', 'play.bonusopenpublic': 'answer on your phone!',
   'play.report.podium': 'Podium',
@@ -531,6 +537,9 @@ const de = {
 
   'nav.stats': 'Statistiken',
   'play.joinhint': 'Mit dem Smartphone teilnehmen:', 'play.connected': 'verbunden', 'play.report': 'Ergebnisse',
+  'lobby.soon': 'Es geht gleich los', 'lobby.count': '{n} Fragen',
+  'lobby.s1': 'QR-Code scannen — oder Adresse öffnen und Code eingeben', 'lobby.s2': 'Vornamen eingeben', 'lobby.s3': 'Ihre Karte erscheint: mitspielen!',
+  'lobby.paper': 'Papierkarte: Karte und Stift nehmen — Nummern von Hand ankreuzen.',
   'play.bonus': 'Bonus', 'play.bonushint': 'Blitzfrage: richtige Antwort = ein Joker (freies Feld)', 'play.bonusopen': 'Antworten offen', 'play.bonusrevealed': 'Antwort angezeigt',
   'play.bonusrule': 'richtige Antwort = 1 Joker (freies Feld nach Wahl)', 'play.bonusclose': 'Bonus schließen', 'play.bonusopenpublic': 'antworten Sie auf dem Smartphone!',
   'play.report.podium': 'Podium',

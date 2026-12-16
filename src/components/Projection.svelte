@@ -12,7 +12,9 @@
   export let participants = 0;
   export let joinCode = null;
   export let bonus = null;
+  export let lobbyNames = null;  // prénoms des derniers connectés (écran d'accueil)
 
+  $: participation = s?.params?.participation || 'mixed';
   $: q = s?.questions?.[idx];
   $: N = s?.questions?.length || 0;
   $: timerPct = s ? Math.max(0, secondsLeft / s.params.secondsPerQuestion) : 0;
@@ -100,15 +102,33 @@
       </div>
     {/if}
   </div>
-{:else if s && joinCode}
-  <!-- Salle d'attente sur l'écran public : code de session + QR code -->
+{:else if s}
+  <!-- Écran d'accueil sur l'écran public, avant la première question : titre, QR code, mode d'emploi -->
   <div class="proj lobby">
-    <div style="font-size:30px; font-weight:800; color:var(--proj-accent)">🩺 {s.name}</div>
-    <div class="dim" style="font-size:18px; margin:10px 0 18px">📱 {$t('play.joinhint')}</div>
-    <div style="display:flex; gap:28px; align-items:center; justify-content:center; flex-wrap:wrap">
-      <div style="background:#fff; padding:10px; border-radius:14px"><Qr text={location.origin + location.pathname + '#/join/' + joinCode} size={200} /></div>
-      <div style="text-align:left"><div style="font-family:ui-monospace,monospace; font-size:18px">{location.origin}{location.pathname}#/join</div><div style="font-size:64px; font-weight:900; letter-spacing:.18em; color:var(--proj-accent)">{joinCode}</div>{#if participants}<div class="dim">{participants} 👥</div>{/if}</div>
-    </div>
+    <div class="lb-brand">DocBingo</div>
+    <div class="lb-title">🩺 {s.name}</div>
+    <div class="dim lb-sub">{$t('lobby.soon')} · {$t('lobby.count', { n: N })}</div>
+    {#if joinCode}
+      <div class="lb-row">
+        <div class="lb-qr"><Qr text={location.origin + location.pathname + '#/join/' + joinCode} size={230} /></div>
+        <div style="text-align:left">
+          <div class="lb-url">{location.origin}{location.pathname}#/join</div>
+          <div class="lb-code">{joinCode}</div>
+          {#if participants}<div class="lb-count">👥 {participants} {$t('play.connected')}</div>{/if}
+        </div>
+      </div>
+      <div class="lb-steps">
+        <span class="lb-step"><b>1</b> {$t('lobby.s1')}</span>
+        <span class="lb-step"><b>2</b> {$t('lobby.s2')}</span>
+        <span class="lb-step"><b>3</b> {$t('lobby.s3')}</span>
+      </div>
+      {#if lobbyNames?.length}
+        <div class="lb-names">{#each lobbyNames as n, i (i + '·' + n)}<span class="lb-name">{n}</span>{/each}</div>
+      {/if}
+    {/if}
+    {#if participation !== 'digital'}
+      <div class="dim lb-paper">✏️ {$t('lobby.paper')}</div>
+    {/if}
   </div>
 {/if}
 
@@ -117,7 +137,22 @@
   .q-imgs { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
   .q-imgs.n2 .q-img, .q-imgs.n3 .q-img { max-width: calc(50% - 5px); }
   .q-imgs.n3 .q-img { max-width: calc(33.5% - 7px); }
-  .lobby { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 80vh; }
+  .lobby { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 80vh; padding: 20px; }
+  .lb-brand { font-size: 15px; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: var(--proj-dim); margin-bottom: 8px; }
+  .lb-title { font-size: clamp(30px, 4.4vw, 52px); font-weight: 900; color: var(--proj-accent); line-height: 1.15; max-width: 90%; }
+  .lb-sub { font-size: 18px; margin: 10px 0 24px; }
+  .lb-row { display: flex; gap: 34px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .lb-qr { background: #fff; padding: 12px; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  .lb-url { font-family: ui-monospace, monospace; font-size: clamp(15px, 1.8vw, 21px); color: var(--proj-ink); }
+  .lb-code { font-size: clamp(56px, 7vw, 86px); font-weight: 900; letter-spacing: .18em; color: var(--proj-accent); line-height: 1.1; }
+  .lb-count { font-size: 20px; font-weight: 800; color: var(--proj-ink); margin-top: 6px; }
+  .lb-steps { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 26px; max-width: 94%; }
+  .lb-step { background: color-mix(in srgb, var(--proj-panel) 85%, var(--proj-bg)); border-radius: 999px; padding: 9px 18px; font-size: 15.5px; color: var(--proj-ink); }
+  .lb-step b { color: var(--proj-accent); margin-right: 6px; }
+  .lb-names { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 20px; max-width: 86%; }
+  .lb-name { background: color-mix(in srgb, var(--proj-accent) 16%, var(--proj-bg)); border: 1px solid color-mix(in srgb, var(--proj-accent) 40%, transparent); border-radius: 999px; padding: 5px 14px; font-size: 14.5px; font-weight: 700; color: var(--proj-ink); animation: lbpop .3s ease-out; }
+  @keyframes lbpop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .lb-paper { font-size: 16px; margin-top: 24px; max-width: 80%; line-height: 1.6; }
   .proj { flex: 1; min-height: 0; background: var(--proj-bg); color: var(--proj-ink); display: flex; flex-direction: column; position: relative; }
   .join-mini { position: absolute; right: 14px; bottom: 12px; text-align: center; opacity: .92; }
   .join-mini .qrbg { background: #fff; padding: 4px; border-radius: 8px; display: inline-block; }

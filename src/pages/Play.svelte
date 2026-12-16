@@ -203,7 +203,7 @@
   function broadcast(eventName) {
     channel?.send({
       type: 'state',
-      st: { idx, phase, secondsLeft, paused, winners, announceCode: announce?.code || null, announceName: announce?.name || null, slide, dist: phase === 'revealed' ? dist : null, bonus, participants: participants.length, joinCode, leaderboard: phase === 'done' && (s.params.ranking || 'podium') !== 'none' ? leaderboard.slice(0, s.params.ranking === 'full' ? 20 : 5) : null },
+      st: { idx, phase, secondsLeft, paused, winners, announceCode: announce?.code || null, announceName: announce?.name || null, slide, dist: phase === 'revealed' ? dist : null, bonus, participants: participants.length, joinCode, lobbyNames: phase === 'intro' ? participants.slice(-16).map(p => p.name) : null, leaderboard: phase === 'done' && (s.params.ranking || 'podium') !== 'none' ? leaderboard.slice(0, s.params.ranking === 'full' ? 20 : 5) : null },
       event: eventName || null
     });
   }
@@ -412,7 +412,7 @@
 {:else if !presenterMode}
   <!-- ============ MODE SIMPLE ÉCRAN ============ -->
   <div class="solo">
-    {#if slide}<Slide {slide} sessionName={s.name} />{:else}<Projection {s} {idx} {phase} {secondsLeft} {paused} {effectsOn} {dist} participants={participants.length} {joinCode} {bonus} />{/if}
+    {#if slide}<Slide {slide} sessionName={s.name} />{:else}<Projection {s} {idx} {phase} {secondsLeft} {paused} {effectsOn} {dist} participants={participants.length} {joinCode} {bonus} lobbyNames={phase === 'intro' ? participants.slice(-16).map(p => p.name) : null} />{/if}
     <div class="p-controls">
       <button on:click={() => (paused = !paused)} title="Pause (P)">{paused ? '▶' : '⏸'}</button>
       <button on:click={() => (secondsLeft += 15)} disabled={phase !== 'question'}>＋15 s</button>

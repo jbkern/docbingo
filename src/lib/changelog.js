@@ -2,6 +2,12 @@
    La première entrée définit aussi le numéro de version affiché dans l'application. */
 export const CHANGELOG = [
   {
+    v: '0.17', date: '2026-12-16',
+    fr: ["Écran d'accueil sur l'écran public avant la première question : titre de la session, grand QR code avec l'adresse et le code de salle, mode d'emploi en 3 étapes, compteur et prénoms des participants connectés en direct — et une consigne dédiée pour les grilles papier (affiché aussi pour les sessions papier seul, sans QR)."],
+    en: ['Welcome screen on the public display before the first question: session title, large QR code with the address and room code, 3-step how-to, live counter and first names of connected participants — plus a dedicated line for paper cards (also shown for paper-only sessions, without QR).'],
+    de: ['Begrüssungsbildschirm auf dem Publikumsbildschirm vor der ersten Frage: Sitzungstitel, grosser QR-Code mit Adresse und Saalcode, Anleitung in 3 Schritten, Live-Zähler und Vornamen der verbundenen Teilnehmenden — plus ein eigener Hinweis für Papierkarten (auch bei reinen Papier-Sessions, ohne QR).']
+  },
+  {
     v: '0.16', date: '2026-12-16',
     fr: ["Choisir soi-même les questions d'une session : cochez-les dans la banque puis « 🎯 Créer une session avec la sélection » — toutes les questions cochées et publiées entrent (les filtres par mot-clé, « déjà utilisées » et difficulté fixe ne s'appliquent pas), le planificateur signale celles qui ne peuvent pas entrer et les cas cliniques cochés en partie. Un rappel flottant garde le bouton sous la main quand la liste est longue, et « Modifier la sélection » ramène à la banque avec vos coches.",
          "Éditeur de session : le nouveau bouton 🔍 remplace une question par celle de votre choix (recherche par énoncé, proposition ou #mot-clé), en plus du remplacement au sort ⟳. Les grilles imprimées restent valables.",

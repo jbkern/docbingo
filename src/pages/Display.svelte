@@ -90,7 +90,7 @@
   <Slide slide={st.slide} sessionName={s.name} />
 {:else}
   <div class="dispwrap">
-    <Projection {s} idx={st.idx} phase={st.phase} secondsLeft={st.secondsLeft} paused={st.paused} {effectsOn} dist={st.dist} participants={st.participants} joinCode={st.joinCode} bonus={st.bonus} />
+    <Projection {s} idx={st.idx} phase={st.phase} secondsLeft={st.secondsLeft} paused={st.paused} {effectsOn} dist={st.dist} participants={st.participants} joinCode={st.joinCode} bonus={st.bonus} lobbyNames={st.lobbyNames} />
   </div>
 {/if}
 
