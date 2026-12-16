@@ -2,6 +2,12 @@
    La première entrée définit aussi le numéro de version affiché dans l'application. */
 export const CHANGELOG = [
   {
+    v: '0.18', date: '2026-12-16',
+    fr: ["Démo publique en libre accès (#/essai, bouton « 🎮 Essayer la démo » sur la page d'accueil) : une mini-partie solo sans compte — 9 questions de la série #démonstration, grille 3×3 qui se coche à chaque bonne réponse, explication après chaque question, BINGO et score final. Rien n'est enregistré ; seules les questions publiées d'espaces partagés portant le mot-clé #démonstration y apparaissent."],
+    en: ['Open public demo (#/essai, “🎮 Try the demo” button on the landing page): a solo mini-game without an account — 9 questions from the #démonstration series, a 3×3 card that ticks on every correct answer, explanation after each question, BINGO and final score. Nothing is recorded; only published questions from shared workspaces tagged #démonstration appear there.'],
+    de: ['Offene öffentliche Demo (#/essai, Schaltfläche «🎮 Demo ausprobieren» auf der Startseite): ein Solo-Minispiel ohne Konto — 9 Fragen der Serie #démonstration, eine 3×3-Karte, die sich bei jeder richtigen Antwort ankreuzt, Erklärung nach jeder Frage, BINGO und Endergebnis. Nichts wird gespeichert; nur veröffentlichte Fragen aus gemeinsamen Bereichen mit dem Schlagwort #démonstration erscheinen dort.']
+  },
+  {
     v: '0.17', date: '2026-12-16',
     fr: ["Écran d'accueil sur l'écran public avant la première question : titre de la session, grand QR code avec l'adresse et le code de salle, mode d'emploi en 3 étapes, compteur et prénoms des participants connectés en direct — et une consigne dédiée pour les grilles papier (affiché aussi pour les sessions papier seul, sans QR)."],
     en: ['Welcome screen on the public display before the first question: session title, large QR code with the address and room code, 3-step how-to, live counter and first names of connected participants — plus a dedicated line for paper cards (also shown for paper-only sessions, without QR).'],

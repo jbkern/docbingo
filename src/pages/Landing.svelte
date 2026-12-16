@@ -16,6 +16,7 @@
       <select class="langsel" value={$lang} on:change={(e) => lang.set(e.target.value)} aria-label="Language">
         <option value="fr">FR</option><option value="en">EN</option><option value="de">DE</option>
       </select>
+      <a class="btn small" href="#/essai">🎮 {$t('landing.trycta')}</a>
       <a class="btn secondary small" href="#/join">🎟 {$t('landing.joincta')}</a>
     </div>
   </header>

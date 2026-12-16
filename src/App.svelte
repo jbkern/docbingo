@@ -22,6 +22,7 @@
   import Charter from './pages/Charter.svelte';
   import Landing from './pages/Landing.svelte';
   import Changelog from './pages/Changelog.svelte';
+  import Try from './pages/Try.svelte';
   import { APP_VERSION } from './lib/changelog.js';
   import { charter as charterText } from './lib/charter.js';
 
@@ -132,6 +133,7 @@
   $: isDisplay = route.page === 'display';
   $: isRemote = route.page === 'remote';
   $: isJoin = route.page === 'join';
+  $: isTry = route.page === 'essai' || route.page === 'try';
   $: isAbout = route.page === 'about';
   $: isCharter = route.page === 'charter';
   let menuOpen = false;
@@ -160,6 +162,8 @@
   <div class="shell"><main style="padding-top:20px"><About /><p style="margin-top:16px"><a href="#/home">← DocBingo</a></p></main></div>
 {:else if isJoin}
   <Join codeParam={route.param} />
+{:else if isTry}
+  <Try />
 {:else if isRemote}
   <Remote sessionId={route.param} />
 {:else if needLogin}

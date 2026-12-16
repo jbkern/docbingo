@@ -253,6 +253,31 @@ app.get('/api/demo/subtitles', demoAuth, (req, res) => { const lang = ['en', 'de
 app.get('/api/demo/chapters', demoAuth, (req, res) => { const f = path.join(DEMO_DIR, 'demo-chapters.json'); if (!fs.existsSync(f)) return res.json([]); const d = JSON.parse(fs.readFileSync(f, 'utf8')); res.json(Array.isArray(d) ? d : (d[req.query.lang] || d.fr || [])); });
 app.get('/api/demo/poster', (req, res) => { const f = path.join(DEMO_DIR, 'demo-poster.jpg'); if (!fs.existsSync(f)) return res.status(404).end(); res.setHeader('Content-Type', 'image/jpeg'); fs.createReadStream(f).pipe(res); });
 app.get('/api/demo/available', (req, res) => res.json({ available: fs.existsSync(path.join(DEMO_DIR, 'demo.mp4')) }));
+/* Démo publique en libre-service (#/essai) : questions PUBLIÉES portant le mot-clé « démonstration »,
+   issues d'espaces PARTAGÉS uniquement (jamais d'un espace personnel), à réponse unique.
+   Lecture seule : aucune statistique ni compteur d'usage n'est touché. */
+app.get('/api/demo/try', h(async (req, res) => {
+  const lang = ['fr', 'en', 'de'].includes(req.query.lang) ? req.query.lang : 'fr';
+  const rows = await all(
+    `SELECT DISTINCT q.* FROM questions q
+     JOIN question_tags qt ON qt.question_id = q.id
+     JOIN tags t ON t.id = qt.tag_id AND t.name IN ('démonstration', 'demonstration')
+     JOIN spaces s ON s.id = q.space_id AND s.kind = 'shared'
+     WHERE q.deleted_at IS NULL AND COALESCE(q.status, 'published') = 'published'`);
+  let qs = await Promise.all(rows.map(rowToQuestion));
+  qs = qs.filter(q => q.correct.length === 1 && q.options.filter((o, i) => o?.trim() || q.optionImages[i]).length >= 2);
+  const inLang = qs.filter(q => q.lang === lang);
+  if (inLang.length >= 4) qs = inLang;
+  shuffle(qs);
+  const n = qs.length >= 9 ? 9 : (qs.length >= 4 ? 4 : 0);
+  res.json({
+    gridSize: n === 9 ? 3 : (n === 4 ? 2 : 0),
+    questions: qs.slice(0, n).map(q => ({
+      statement: q.statement, options: q.options, optionImages: q.optionImages, images: q.images,
+      correct: q.correct, explanation: q.explanation, explanationImages: q.explanationImages
+    }))
+  });
+}));
 app.post('/api/me/password', h(async (req, res) => {
   const { current, next: np } = req.body || {};
   const u = await get('SELECT * FROM users WHERE id = ?', [req.user.id]);
