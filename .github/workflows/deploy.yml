@@ -13,21 +13,39 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Déclencher le déploiement Render et attendre le « live »
+      - name: Suivre le déploiement Render et attendre le « live »
         env:
           RK: ${{ secrets.RENDER_API_KEY }}
+          SHA: ${{ github.sha }}
         run: |
           set -e
-          SID=$(curl -sf -H "Authorization: Bearer $RK" "https://api.render.com/v1/services?name=docbingo&limit=5" | jq -r '.[0].service.id')
-          echo "Service : $SID"
-          DEP=$(curl -sf -X POST -H "Authorization: Bearer $RK" -H "Content-Type: application/json" -d '{"clearCache":"do_not_clear"}' "https://api.render.com/v1/services/$SID/deploys" | jq -r '.id')
-          echo "Déploiement : $DEP"
+          api() { curl -sf -H "Authorization: Bearer $RK" "$@"; }
+          SID=$(api "https://api.render.com/v1/services?name=docbingo&limit=5" | jq -r '.[0].service.id')
+          echo "Service : $SID (commit $SHA)"
+          # Render auto-déploie au push (autoDeploy: yes) : on retrouve SON déploiement pour ce commit
+          # au lieu d'en créer un second qui entre en collision (annulations croisées).
+          find_dep() { api "https://api.render.com/v1/services/$SID/deploys?limit=20" | jq -r --arg sha "$SHA" '[.[] | .deploy | select(.commit.id == $sha)] | sort_by(.createdAt) | last | .id // empty'; }
+          DEP=""
+          for i in $(seq 1 18); do
+            DEP=$(find_dep)
+            [ -n "$DEP" ] && break
+            echo "[$i] en attente de l'auto-déploiement…"; sleep 10
+          done
+          if [ -z "$DEP" ]; then
+            echo "Aucun auto-déploiement détecté → déclenchement manuel"
+            DEP=$(api -X POST -H "Content-Type: application/json" -d '{"clearCache":"do_not_clear"}' "https://api.render.com/v1/services/$SID/deploys" | jq -r '.id')
+          fi
+          echo "Déploiement suivi : $DEP"
           for i in $(seq 1 60); do
-            ST=$(curl -sf -H "Authorization: Bearer $RK" "https://api.render.com/v1/services/$SID/deploys/$DEP" | jq -r '.status')
+            ST=$(api "https://api.render.com/v1/services/$SID/deploys/$DEP" | jq -r '.status')
             echo "[$i] $ST"
             case "$ST" in
               live) echo "✅ live" ; exit 0 ;;
-              build_failed|update_failed|canceled|deactivated|pre_deploy_failed) echo "❌ $ST"; exit 1 ;;
+              build_failed|update_failed|deactivated|pre_deploy_failed) echo "❌ $ST"; exit 1 ;;
+              canceled)
+                echo "↻ déploiement remplacé — recherche du plus récent pour ce commit"
+                NEW=$(find_dep)
+                if [ -n "$NEW" ] && [ "$NEW" != "$DEP" ]; then DEP="$NEW"; echo "Nouveau déploiement suivi : $DEP"; else echo "❌ canceled"; exit 1; fi ;;
             esac
             sleep 15
           done
