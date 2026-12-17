@@ -981,7 +981,8 @@ app.post('/api/join', h(async (req, res) => {
       : await get("SELECT id, code FROM grids WHERE session_id = ? AND digital = 1 AND id NOT IN (SELECT grid_id FROM participants WHERE session_id = ? AND grid_id IS NOT NULL) ORDER BY id LIMIT 1", [sid, sid]);
     if (!g) {
       // générer une nouvelle grille, unique par rapport à toutes les grilles de la session (mêmes numéros = doublon)
-      const params = j(row.params, {}); const N = j(row.question_order, []).length; const k = params.gridSize;
+      // les grilles couvrent 1..gridN : les questions ajoutées après coup (hors grilles) n'entrent pas dans les nouvelles grilles
+      const params = j(row.params, {}); const N = params.gridN || j(row.question_order, []).length; const k = params.gridSize;
       const existing = new Set((await all('SELECT cells FROM grids WHERE session_id = ?', [sid])).map(r => j(r.cells, []).flat().sort((a, b) => a - b).join(',')));
       let cells;
       for (let attempt = 0; attempt < 50; attempt++) {
@@ -1664,6 +1665,54 @@ app.post('/api/sessions/:id/replace', h(async (req, res) => {
   await run('UPDATE questions SET used_count = used_count + 1 WHERE id = ?', [replacement.id]);
   res.json(await rowToSession(await get('SELECT * FROM sessions WHERE id = ?', [req.params.id]), true));
 }));
+/* Actualiser le contenu des questions depuis la banque (correctifs après création).
+   Session prête : toutes les questions ; session en cours : seulement celles pas encore posées
+   (la question affichée et les passées restent figées). Ids, ordre, grilles et code de salle inchangés. */
+app.post('/api/sessions/:id/refresh', h(async (req, res) => {
+  const row = await get('SELECT * FROM sessions WHERE id = ?', [req.params.id]);
+  if (!row) return res.status(404).json({ error: 'not_found' });
+  if (row.status === 'done') return res.status(400).json({ error: 'Session terminée' });
+  const snap = j(row.questions_snapshot, []);
+  const from = row.status === 'running' ? (row.current_index ?? -1) + 1 : 0;
+  const strip = (q) => JSON.stringify([q.statement, q.options, q.correct, q.images, q.optionImages, q.explanationImages, q.explanation, q.difficulty, q.tags]);
+  let updated = 0;
+  for (let i = from; i < snap.length; i++) {
+    const fresh = await getQuestion(snap[i].id);
+    if (!fresh || fresh.deletedAt || fresh.status !== 'published') continue; // dépubliée/corbeille → version figée conservée
+    if (row.space_id && fresh.spaceId !== row.space_id) continue;
+    if (strip(fresh) !== strip(snap[i])) { snap[i] = fresh; updated++; }
+  }
+  await run('UPDATE sessions SET questions_snapshot = ? WHERE id = ?', [JSON.stringify(snap), req.params.id]);
+  res.json({ ok: true, updated, refreshable: snap.length - from });
+}));
+
+/* Ajouter des questions EN FIN de session, HORS GRILLES : les grilles (imprimées ou numériques)
+   couvrent les numéros 1..gridN et ne changent jamais — les ajouts sont posés et comptés au score,
+   mais ne cochent aucune case. Les retardataires reçoivent eux aussi des grilles limitées à gridN. */
+app.post('/api/sessions/:id/append', charterRequired, h(async (req, res) => {
+  const row = await get('SELECT * FROM sessions WHERE id = ?', [req.params.id]);
+  if (!row) return res.status(404).json({ error: 'not_found' });
+  if (row.status === 'done') return res.status(400).json({ error: 'Session terminée' });
+  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Boolean);
+  if (!ids.length) return res.status(400).json({ error: 'invalid' });
+  const snap = j(row.questions_snapshot, []); const order = j(row.question_order, []);
+  const params = j(row.params, {});
+  if (!params.gridN) params.gridN = order.length;
+  const added = [];
+  for (const qid of ids) {
+    const q = await getQuestion(qid);
+    if (!q || q.deletedAt || q.status !== 'published') return res.status(400).json({ error: 'question_unavailable' });
+    if (row.space_id && q.spaceId !== row.space_id) return res.status(403).json({ error: 'forbidden' });
+    if (q.caseId) return res.status(400).json({ error: 'case_question' }); // un cas clinique entre entier à la création, jamais après coup
+    if (snap.some(x => x.id === q.id) || added.some(x => x.id === q.id)) return res.status(400).json({ error: 'already_in_session' });
+    added.push(q);
+  }
+  for (const q of added) { snap.push(q); order.push(q.id); }
+  await run('UPDATE sessions SET questions_snapshot = ?, question_order = ?, params = ? WHERE id = ?', [JSON.stringify(snap), JSON.stringify(order), JSON.stringify(params), req.params.id]);
+  await run('UPDATE questions SET used_count = used_count + 1 WHERE id IN (' + added.map(() => '?').join(',') + ')', added.map(q => q.id));
+  res.json(await rowToSession(await get('SELECT * FROM sessions WHERE id = ?', [req.params.id]), true));
+}));
+
 app.put('/api/sessions/:id/slides', h(async (req, res) => {
   const slides = Array.isArray(req.body?.slides) ? req.body.slides.map(sl => ({
     afterIndex: Number(sl.afterIndex),           // -1 = avant la 1re question ; i = après la question i (0-based)

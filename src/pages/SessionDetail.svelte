@@ -51,14 +51,26 @@
     catch (e) { err = e.message; }
   }
   // Remplacement choisi : l'animateur désigne lui-même la question qui prend la place (mêmes numéros de grille)
-  let pickFor = null; let pickList = []; let pickSearch = ''; let pickLoading = false; let pickErr = '';
-  async function openPicker(q) {
-    pickFor = q; pickSearch = ''; pickErr = ''; pickList = []; pickLoading = true;
+  // addMode : le même sélecteur sert à AJOUTER une question en fin de session (hors grilles)
+  let pickFor = null; let pickList = []; let pickSearch = ''; let pickLoading = false; let pickErr = ''; let addMode = false;
+  async function openPicker(q, adding = false) {
+    addMode = adding; pickFor = q; pickSearch = ''; pickErr = ''; pickList = []; pickLoading = true;
     try {
       const inSession = new Set(s.questions.map(x => x.id));
-      pickList = (await api.get('/api/questions?status=published')).filter(x => !inSession.has(x.id));
+      pickList = (await api.get('/api/questions?status=published')).filter(x => !inSession.has(x.id) && (!adding || !x.caseId));
     } catch (e) { pickErr = e.message; }
     pickLoading = false;
+  }
+  function closePicker() { pickFor = null; addMode = false; }
+  /* Actualiser le contenu des questions depuis la banque (les grilles et le code de salle ne changent pas) */
+  let infoMsg = '';
+  async function refreshFromBank() {
+    err = ''; infoMsg = '';
+    try {
+      const r = await api.post(`/api/sessions/${id}/refresh`, {});
+      infoMsg = $t('sdetail.refreshed', { u: r.updated });
+      s = await api.get('/api/sessions/' + id);
+    } catch (e) { err = e.message; }
   }
   $: pickWord = pickSearch.trim().toLowerCase();
   $: pickShown = !pickWord ? pickList : pickList.filter(c =>
@@ -67,8 +79,18 @@
     c.options.some(o => (o || '').toLowerCase().includes(pickWord)));
   async function pick(c) {
     pickErr = '';
-    try { s = await api.post(`/api/sessions/${id}/replace`, { questionId: pickFor.id, withId: c.id }); pickFor = null; }
-    catch (e) { pickErr = e.message; }
+    try {
+      if (addMode) {
+        s = await api.post(`/api/sessions/${id}/append`, { ids: [c.id] });
+        closePicker();
+        infoMsg = $t('sdetail.addedmsg', { n: s.questions.length }) + (s.status === 'running' ? ' ' + $t('sdetail.addedrunning') : '');
+      } else {
+        s = await api.post(`/api/sessions/${id}/replace`, { questionId: pickFor.id, withId: c.id });
+        closePicker();
+      }
+    } catch (e) {
+      pickErr = { case_question: $t('sdetail.errcase'), already_in_session: $t('sdetail.erralready'), question_unavailable: $t('sdetail.errunavail') }[e.message] || e.message;
+    }
   }
   function newSlide(afterIndex, type = 'title') { slideDraft = { afterIndex, type, title: '', text: '' }; }
   async function saveSlide() {
@@ -184,12 +206,20 @@
   <div class="card">
     <div class="row" style="margin-bottom:12px">
       <h2 class="grow">{$t('sdetail.qorder')}</h2>
+      {#if s.status !== 'done'}
+        <button class="btn small secondary" on:click={refreshFromBank} title={$t('sdetail.refreshhint')}>⟲ {$t('sdetail.refresh')}</button>
+        <button class="btn small secondary" on:click={() => openPicker(null, true)} title={$t('sdetail.addhelp')}>➕ {$t('sdetail.addq')}</button>
+      {/if}
       {#if canEdit}
         <button class="btn small" class:secondary={!editing} on:click={() => (editing = !editing)}>✎ {editing ? $t('sdetail.editdone') : $t('sdetail.edit')}</button>
         {#if editing}<button class="btn small secondary" on:click={shuffleAll}>🎲 {$t('sdetail.shuffle')}</button>{/if}
       {/if}
     </div>
     {#if err}<div class="alert error" style="margin-bottom:10px">⚠️ {err}</div>{/if}
+    {#if infoMsg}<div class="alert ok" style="margin-bottom:10px">✓ {infoMsg}</div>{/if}
+    {#if s.params.gridN && s.questions.length > s.params.gridN}
+      <div class="muted" style="margin-bottom:10px; font-size:12.5px; line-height:1.5">⭐ {$t('sdetail.offgridnote', { n: s.params.gridN })}</div>
+    {/if}
     {#if editing}<div class="muted" style="margin-bottom:10px; line-height:1.5">{$t('sdetail.edithelp')}</div>{/if}
     <div style="display:flex; flex-direction:column; gap:6px">
       {#each slidesAfter(-1) as sl}
@@ -201,6 +231,7 @@
           <span class="qnum">{i + 1}</span>
           <span class="grow" style="line-height:1.35">{q.statement}
             {#if q.caseId}<span class="tag" style="font-size:11px">🩺</span>{/if}
+            {#if s.params.gridN && i + 1 > s.params.gridN}<span class="tag" style="font-size:11px; background:var(--accent-2); color:var(--accent-2-ink)">⭐ {$t('sdetail.offgrid')}</span>{/if}
             <span class="muted" style="font-size:11px">{'●'.repeat(q.difficulty || 2)}</span></span>
           {#if perQ[i]?.answered}<span class="muted" style="font-size:12px; flex-shrink:0" title={$t('stats.rate')}><b style="color:{perQ[i].correct / perQ[i].answered < .5 ? 'var(--danger)' : 'var(--ok)'}">{Math.round(100 * perQ[i].correct / perQ[i].answered)} %</b> ({perQ[i].answered})</span>{/if}
           <span class="tag" style="flex-shrink:0">✓ {q.correct.map(x => 'ABCDE'[x]).join('')}</span>
@@ -221,13 +252,18 @@
     </div>
   </div>
 
-  {#if pickFor}
-    <div class="modal-bg" on:click={() => (pickFor = null)}>
+  {#if pickFor || addMode}
+    <div class="modal-bg" on:click={closePicker}>
       <div class="modal picker" on:click|stopPropagation>
-        <h2 style="margin-bottom:6px">{$t('sdetail.picktitle', { n: s.questions.findIndex(x => x.id === pickFor.id) + 1 })}</h2>
-        <div class="muted" style="margin-bottom:10px; line-height:1.45">« {pickFor.statement.slice(0, 140)}{pickFor.statement.length > 140 ? '…' : ''} »</div>
+        {#if addMode}
+          <h2 style="margin-bottom:6px">➕ {$t('sdetail.addtitle')}</h2>
+          <div class="muted" style="margin-bottom:10px; line-height:1.45">{$t('sdetail.addhelp')}</div>
+        {:else}
+          <h2 style="margin-bottom:6px">{$t('sdetail.picktitle', { n: s.questions.findIndex(x => x.id === pickFor.id) + 1 })}</h2>
+          <div class="muted" style="margin-bottom:10px; line-height:1.45">« {pickFor.statement.slice(0, 140)}{pickFor.statement.length > 140 ? '…' : ''} »</div>
+        {/if}
         <input placeholder={$t('sdetail.picksearch')} bind:value={pickSearch} style="margin-bottom:8px" />
-        <div class="muted" style="font-size:12.5px; margin-bottom:8px; line-height:1.45">{$t('sdetail.pickhelp')}</div>
+        {#if !addMode}<div class="muted" style="font-size:12.5px; margin-bottom:8px; line-height:1.45">{$t('sdetail.pickhelp')}</div>{/if}
         {#if pickErr}<div class="alert error" style="margin-bottom:8px">⚠️ {pickErr}</div>{/if}
         <div class="picklist">
           {#if pickLoading}<div class="muted">{$t('common.loading')}</div>
@@ -243,7 +279,7 @@
           {/if}
         </div>
         <div class="row" style="justify-content:flex-end; margin-top:12px">
-          <button class="btn secondary" on:click={() => (pickFor = null)}>{$t('common.cancel')}</button>
+          <button class="btn secondary" on:click={closePicker}>{$t('common.cancel')}</button>
         </div>
       </div>
     </div>

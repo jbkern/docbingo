@@ -38,7 +38,11 @@
         {#key idx}
           <div class="ball" class:animate={effectsOn}>{idx + 1}</div>
         {/key}
-        <div class="dim" style="text-align:center; font-size:15px">{$t('play.lookfor')} <b style="color:var(--proj-accent)">{idx + 1}</b><br>{$t('play.onyourgrid')}</div>
+        {#if s.params?.gridN && idx + 1 > s.params.gridN}
+          <div class="dim" style="text-align:center; font-size:14px">⭐ {$t('play.offgrid')}</div>
+        {:else}
+          <div class="dim" style="text-align:center; font-size:15px">{$t('play.lookfor')} <b style="color:var(--proj-accent)">{idx + 1}</b><br>{$t('play.onyourgrid')}</div>
+        {/if}
       </div>
 
       <div class="q-col">

@@ -2,6 +2,12 @@
    La première entrée définit aussi le numéro de version affiché dans l'application. */
 export const CHANGELOG = [
   {
+    v: '0.20', date: '2026-12-17',
+    fr: ["Modifier une session après sa création, sans toucher aux grilles ni au QR code : « ⟲ Actualiser » recharge le contenu des questions depuis la banque (corrections de texte, images, réponses) — en cours de partie, seules les questions pas encore posées sont actualisées ; « ➕ Ajouter » insère des questions en fin de session, hors grilles (posées et comptées au score, sans cocher de case — signalées ⭐ à l'écran public et dans l'éditeur). Les grilles imprimées, les grilles numériques, celles des retardataires et le code de salle restent strictement inchangés."],
+    en: ['Edit a session after it has been created, without touching the cards or the QR code: “⟲ Refresh” reloads question content from the bank (text fixes, pictures, answers) — mid-game, only questions not yet asked are refreshed; “➕ Add” appends questions at the end of the session, off-card (asked and scored, without ticking any cell — flagged ⭐ on the public display and in the editor). Printed cards, digital cards, latecomers\u2019 cards and the room code remain strictly unchanged.'],
+    de: ['Eine Session nach der Erstellung ändern, ohne Karten oder QR-Code anzutasten: «⟲ Aktualisieren» lädt den Frageninhalt aus der Sammlung neu (Textkorrekturen, Bilder, Antworten) — im laufenden Spiel nur noch nicht gestellte Fragen; «➕ Hinzufügen» hängt Fragen ans Ende der Session an, ohne Kartenbezug (gestellt und gewertet, ohne ein Feld anzukreuzen — mit ⭐ auf Publikumsbildschirm und im Editor markiert). Gedruckte Karten, digitale Karten, Nachzügler-Karten und der Saalcode bleiben strikt unverändert.']
+  },
+  {
     v: '0.19', date: '2026-12-16',
     fr: ["Jauge d'hébergement dans les Réglages (admin) : la bande passante servie est mesurée par l'application et cumulée par mois — barre de progression sur le quota gratuit de Render (5 Go/mois) avec repères 80/95 %, projection de fin de mois, mois précédent, et alerte email automatique aux administrateur·trices à 80 % puis 95 %. De quoi voir venir, sans jamais découvrir un site suspendu."],
     en: ['Hosting gauge in Settings (admin): served bandwidth is measured by the application and accumulated per month — progress bar against Render’s free quota (5 GB/month) with 80/95% marks, end-of-month projection, previous month, and automatic email alerts to administrators at 80% then 95%. See it coming — never discover a suspended site.'],
