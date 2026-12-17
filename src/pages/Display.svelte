@@ -20,23 +20,65 @@
   $: effectsOn = (s?.params?.animations ?? settings.animations);
   $: soundsOn = (s?.params?.sounds ?? settings.sounds);
 
+  /* Deux sources d'état : le canal local (console sur le même ordinateur) et le flux serveur
+     (console sur un AUTRE ordinateur, même compte). La dernière arrivée gagne. */
+  let remoteAbort = null; let tickId = null;
+  function listenRemote() {
+    remoteAbort = new AbortController(); const tk = localStorage.getItem('docbingo_token');
+    let first = true;
+    (async () => {
+      while (!remoteAbort.signal.aborted) {
+        try {
+          const res = await fetch(`/api/sessions/${sessionId}/display-events`, { headers: tk ? { 'X-DocBingo-Token': tk } : {}, signal: remoteAbort.signal });
+          if (res.status === 401 || res.status === 403) return;
+          const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+          while (true) {
+            const { value, done } = await reader.read(); if (done) break;
+            buf += dec.decode(value, { stream: true });
+            let i;
+            while ((i = buf.indexOf('\n\n')) >= 0) {
+              const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+              if (!chunk.includes('event: state')) continue;
+              const dl = chunk.split('\n').find(l => l.startsWith('data: '));
+              if (!dl) continue;
+              try {
+                const p = JSON.parse(dl.slice(6));
+                if (p?.st && Object.keys(p.st).length) onMessage({ type: 'state', st: p.st }, (p.replay || first) ? null : p.event);
+                first = false;
+              } catch {}
+            }
+          }
+        } catch {}
+        if (!remoteAbort.signal.aborted) await new Promise(r => setTimeout(r, 2500));
+      }
+    })();
+  }
   onMount(async () => {
     s = await api.get('/api/sessions/' + sessionId);
     channel = createChannel(sessionId, onMessage);
     channel.send({ type: 'hello' });
+    listenRemote();
+    // compte à rebours local pour l'état reçu du serveur (il porte `deadline`, pas un tic par seconde)
+    tickId = setInterval(() => {
+      if (st && st.phase === 'question' && !st.paused && st.deadline) {
+        const left = Math.max(0, Math.ceil((st.deadline - Date.now()) / 1000));
+        if (left !== st.secondsLeft) st = { ...st, secondsLeft: left };
+      }
+    }, 400);
     window.addEventListener('beforeunload', () => channel?.send({ type: 'display-closed' }));
   });
-  onDestroy(() => { channel?.send({ type: 'display-closed' }); channel?.close(); });
+  onDestroy(() => { channel?.send({ type: 'display-closed' }); channel?.close(); remoteAbort?.abort(); clearInterval(tickId); });
 
-  function onMessage(msg) {
+  function onMessage(msg, evOverride) {
     if (msg.type !== 'state') return;
     connected = true;
     st = msg.st;
+    const ev = evOverride !== undefined ? evOverride : msg.event;
     const amb = s?.params?.ambiance || settings.ambiance || 'classic';
-    if (msg.event === 'reveal' && soundsOn) playSound(amb, 'reveal');
-    if (msg.event === 'bingo' || msg.event === 'finish') {
+    if (ev === 'reveal' && soundsOn) playSound(amb, 'reveal');
+    if (ev === 'bingo' || ev === 'finish') {
       if (effectsOn) blastConfetti();
-      if (soundsOn) playSound(amb, msg.event === 'bingo' ? 'bingo' : 'end');
+      if (soundsOn) playSound(amb, ev === 'bingo' ? 'bingo' : 'end');
     }
   }
 

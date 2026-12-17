@@ -200,12 +200,22 @@
     if (msg.type === 'hello') { displayConnected = true; broadcast(); }
     if (msg.type === 'display-closed') displayConnected = false;
   }
+  /* Écran public distant (autre ordinateur, même compte) : l'état passe aussi par le serveur.
+     Envoi seulement quand quelque chose de significatif change (jamais à chaque seconde) ;
+     l'écran distant recalcule le compte à rebours localement à partir de `deadline`. */
+  let rmKey = ''; let rmDeadline = 0; let rmTimer = null;
+  function pushDisplay(st, eventName) {
+    const deadline = phase === 'question' && !paused ? Date.now() + secondsLeft * 1000 : null;
+    const key = JSON.stringify([st.idx, st.phase, st.paused, st.winners, st.announceCode, st.slide, st.dist, st.bonus, st.participants, st.joinCode, st.lobbyNames, st.leaderboard, eventName || null]);
+    if (key === rmKey && Math.abs((deadline || 0) - rmDeadline) < 1500) return;
+    rmKey = key; rmDeadline = deadline || 0;
+    clearTimeout(rmTimer);
+    rmTimer = setTimeout(() => { api.post(`/api/sessions/${sessionId}/display`, { st: { ...st, deadline }, event: eventName || null }).catch(() => {}); }, 60);
+  }
   function broadcast(eventName) {
-    channel?.send({
-      type: 'state',
-      st: { idx, phase, secondsLeft, paused, winners, announceCode: announce?.code || null, announceName: announce?.name || null, slide, dist: phase === 'revealed' ? dist : null, bonus, participants: participants.length, joinCode, lobbyNames: phase === 'intro' ? participants.slice(-16).map(p => p.name) : null, leaderboard: phase === 'done' && (s.params.ranking || 'podium') !== 'none' ? leaderboard.slice(0, s.params.ranking === 'full' ? 20 : 5) : null },
-      event: eventName || null
-    });
+    const st = { idx, phase, secondsLeft, paused, winners, announceCode: announce?.code || null, announceName: announce?.name || null, slide, dist: phase === 'revealed' ? dist : null, bonus, participants: participants.length, joinCode, lobbyNames: phase === 'intro' ? participants.slice(-16).map(p => p.name) : null, leaderboard: phase === 'done' && (s.params.ranking || 'podium') !== 'none' ? leaderboard.slice(0, s.params.ranking === 'full' ? 20 : 5) : null };
+    channel?.send({ type: 'state', st, event: eventName || null });
+    pushDisplay(st, eventName);
   }
   function openDisplay() {
     presenterMode = true;
@@ -367,6 +377,7 @@
         <button class="bigbtn" on:click={start}>▶ {$t('play.start')}</button>
         <button class="bigbtn ghost" on:click={openDisplay}>🖥️ {$t('play.opendisplay')}</button>
       </div>
+      <div class="dim" style="margin-top:14px; font-size:13px; max-width:520px; margin-left:auto; margin-right:auto; line-height:1.5">{$t('play.displayremote')}</div>
       <div class="dim" style="margin-top:22px; font-size:14px">{$t('play.shortcuts')}</div>
       <a class="dim" style="display:block; margin-top:8px; font-size:13px" href={'#/session/' + s.id}>← {$t('play.back')}</a>
       <a class="dim" style="display:block; margin-top:4px; font-size:13px" href="#/home">🏠 {$t('nav.home')}</a>

@@ -945,6 +945,27 @@ app.post('/api/sessions/:id/live', h(async (req, res) => {
   if (st.phase === 'revealed' && st.idx >= 0) pushTo(liveStreams, req.params.id, 'dist', await distribution(req.params.id, st.idx));
   res.json({ ok: true, listeners: (liveStreams.get(String(req.params.id)) || new Set()).size });
 }));
+/* ---- Écran public distant (autre ordinateur, même compte) ----
+   La console relaie son état d'affichage via le serveur : les pages #/display ouvertes ailleurs
+   que sur l'ordinateur de l'animateur s'y abonnent (le canal local BroadcastChannel ne traverse
+   pas les machines). Routes authentifiées + garde d'espace ; les participants n'y ont pas accès. */
+const displayStreams = new Map();      // sessionId -> Set(res)
+const lastDisplayState = new Map();    // sessionId -> dernier état (mémoire, pour l'abonnement tardif)
+app.post('/api/sessions/:id/display', h(async (req, res) => {
+  const payload = { st: req.body?.st || {}, event: req.body?.event || null, at: Date.now() };
+  lastDisplayState.set(String(req.params.id), payload);
+  pushTo(displayStreams, req.params.id, 'state', payload);
+  res.json({ ok: true, listeners: (displayStreams.get(String(req.params.id)) || new Set()).size });
+}));
+app.get('/api/sessions/:id/display-events', (req, res) => {
+  const stop = sse(res); const id = String(req.params.id);
+  if (!displayStreams.has(id)) displayStreams.set(id, new Set());
+  displayStreams.get(id).add(res);
+  const last = lastDisplayState.get(id);
+  if (last) res.write(`event: state\ndata: ${JSON.stringify({ ...last, replay: true })}\n\n`);
+  req.on('close', () => { stop(); displayStreams.get(id)?.delete(res); });
+});
+
 /* Console : flux des événements participants (arrivées, réponses, bingos) */
 app.get('/api/sessions/:id/console-events', (req, res) => {
   const stop = sse(res); const id = String(req.params.id);

@@ -147,6 +147,7 @@
     <h1 class="grow">{s.name}</h1>
     {#if s.status !== 'done'}
       <a class="btn" href={'#/play/' + s.id}>▶ {s.status === 'running' ? $t('sdetail.resumeanim') : $t('sdetail.animate')}</a>
+      {#if s.status !== 'done'}<a class="btn secondary" href={'#/display/' + s.id} target="_blank" title={$t('sdetail.displayhint')}>🖥️ {$t('sdetail.display')}</a>{/if}
     {/if}
   </div>
 

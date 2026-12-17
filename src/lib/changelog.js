@@ -2,6 +2,12 @@
    La première entrée définit aussi le numéro de version affiché dans l'application. */
 export const CHANGELOG = [
   {
+    v: '0.21', date: '2026-12-17',
+    fr: ["Écran public sur un autre ordinateur : ouvrez la session sur l'ordinateur relié au projecteur (même compte, bouton « 🖥️ Écran public » dans le détail de session) pendant que la console d'animation tourne sur le vôtre — l'écran suit la console en direct via le serveur (questions, minuteur, révélations, bingos, écran d'accueil). Sur un seul ordinateur, rien ne change : le canal local reste utilisé."],
+    en: ['Public display on another computer: open the session on the computer connected to the projector (same account, “🖥️ Public display” button in the session details) while the presenter console runs on yours — the display follows the console live through the server (questions, timer, reveals, bingos, welcome screen). On a single computer, nothing changes: the local channel is still used.'],
+    de: ['Publikumsbildschirm auf einem anderen Computer: Öffnen Sie die Session auf dem Computer am Beamer (gleiches Konto, Schaltfläche «🖥️ Publikumsbildschirm» in den Sitzungsdetails), während die Moderationskonsole auf Ihrem läuft — der Bildschirm folgt der Konsole live über den Server (Fragen, Countdown, Aufdeckungen, Bingos, Begrüssungsbildschirm). Auf einem einzigen Computer ändert sich nichts.']
+  },
+  {
     v: '0.20', date: '2026-12-17',
     fr: ["Modifier une session après sa création, sans toucher aux grilles ni au QR code : « ⟲ Actualiser » recharge le contenu des questions depuis la banque (corrections de texte, images, réponses) — en cours de partie, seules les questions pas encore posées sont actualisées ; « ➕ Ajouter » insère des questions en fin de session, hors grilles (posées et comptées au score, sans cocher de case — signalées ⭐ à l'écran public et dans l'éditeur). Les grilles imprimées, les grilles numériques, celles des retardataires et le code de salle restent strictement inchangés."],
     en: ['Edit a session after it has been created, without touching the cards or the QR code: “⟲ Refresh” reloads question content from the bank (text fixes, pictures, answers) — mid-game, only questions not yet asked are refreshed; “➕ Add” appends questions at the end of the session, off-card (asked and scored, without ticking any cell — flagged ⭐ on the public display and in the editor). Printed cards, digital cards, latecomers\u2019 cards and the room code remain strictly unchanged.'],

@@ -110,6 +110,7 @@ const fr = {
   'sdetail.edithelp': 'Réordonnez avec ↑ ↓, remplacez une question par ⟳ (tirée au sort dans la même sélection) ou par 🔍 (question de votre choix), ou insérez une diapositive libre entre deux questions. Les grilles imprimées restent valables : elles ne dépendent que des numéros.',
   'sdetail.pick': 'Choisir la question de remplacement', 'sdetail.picktitle': 'Remplacer la question {n}', 'sdetail.picksearch': 'Rechercher (énoncé, proposition, #mot-clé)…',
   
+  'sdetail.display': 'Écran public', 'sdetail.displayhint': 'À ouvrir sur l\'ordinateur relié au projecteur, connecté au même compte — la console peut tourner sur un autre ordinateur, l\'écran suit en direct via le serveur.',
   'sdetail.refresh': 'Actualiser', 'sdetail.refreshhint': 'Recharge le contenu des questions depuis la banque (corrections de texte, images, réponses). Session en cours : seules les questions pas encore posées sont actualisées. Grilles et code de salle inchangés.',
   'sdetail.refreshed': '{u} question(s) actualisée(s) depuis la banque — les questions déjà posées restent figées. Grilles et code de salle inchangés.',
   'sdetail.addq': 'Ajouter', 'sdetail.addtitle': 'Ajouter une question en fin de session',
@@ -231,6 +232,7 @@ const fr = {
   'theme.noel': 'Chalet de Noël', 'theme.noel.desc': 'Crème, vert sapin, rouge, or — saison des fêtes (flocons sur l\'écran public)',
 
   'play.question': 'Question', 'play.questions': 'questions', 'play.grid': 'grille',
+  'play.displayremote': 'Projecteur sur un autre ordinateur ? Connectez-vous-y avec le même compte et ouvrez Sessions → 🖥️ Écran public : il suivra cette console en direct.',
   'play.lookfor': 'Cherchez le', 'play.onyourgrid': 'sur votre grille', 'play.offgrid': 'Question supplémentaire — hors grilles',
   'play.answer': 'Réponse', 'play.autoreveal': 'Réponse automatique\nà la fin du décompte', 'play.revealed': 'Réponse affichée',
   'play.drawn': 'Numéros sortis', 'play.start': 'Lancer la première question',
@@ -374,6 +376,7 @@ const en = {
   'sdetail.edithelp': 'Reorder with ↑ ↓, replace a question with ⟳ (drawn from the same selection) or 🔍 (a question you choose), or insert a free slide between two questions. Printed cards stay valid: they only depend on numbers.',
   'sdetail.pick': 'Choose the replacement question', 'sdetail.picktitle': 'Replace question {n}', 'sdetail.picksearch': 'Search (statement, option, #keyword)…',
   
+  'sdetail.display': 'Public display', 'sdetail.displayhint': 'Open it on the computer connected to the projector, signed in with the same account — the console can run on another computer, the display follows live through the server.',
   'sdetail.refresh': 'Refresh', 'sdetail.refreshhint': 'Reloads question content from the bank (text fixes, pictures, answers). Running session: only questions not yet asked are refreshed. Cards and room code unchanged.',
   'sdetail.refreshed': '{u} question(s) refreshed from the bank — questions already asked stay frozen. Cards and room code unchanged.',
   'sdetail.addq': 'Add', 'sdetail.addtitle': 'Add a question at the end of the session',
@@ -489,6 +492,7 @@ const en = {
   'theme.pop.desc': 'Cream, violet, coral — board game',
   'theme.noel': 'Christmas chalet', 'theme.noel.desc': 'Cream, fir green, red, gold — festive season (snow on the public display)',
   'play.question': 'Question', 'play.questions': 'questions', 'play.grid': 'card',
+  'play.displayremote': 'Projector on another computer? Sign in there with the same account and open Sessions → 🖥️ Public display: it will follow this console live.',
   'play.lookfor': 'Look for', 'play.onyourgrid': 'on your card', 'play.offgrid': 'Extra question — off-card',
   'play.answer': 'Answer', 'play.autoreveal': 'Answer shown automatically\nwhen the timer ends', 'play.revealed': 'Answer shown',
   'play.drawn': 'Drawn numbers', 'play.start': 'Start the first question',
@@ -631,6 +635,7 @@ const de = {
   'sdetail.edithelp': 'Mit ↑ ↓ umsortieren, eine Frage mit ⟳ (aus derselben Auswahl gezogen) oder 🔍 (Frage Ihrer Wahl) ersetzen oder eine freie Folie zwischen zwei Fragen einfügen. Gedruckte Karten bleiben gültig.',
   'sdetail.pick': 'Ersatzfrage auswählen', 'sdetail.picktitle': 'Frage {n} ersetzen', 'sdetail.picksearch': 'Suchen (Frage, Antwort, #Schlagwort)…',
   
+  'sdetail.display': 'Publikumsbildschirm', 'sdetail.displayhint': 'Auf dem Computer am Beamer öffnen, mit demselben Konto angemeldet — die Konsole kann auf einem anderen Computer laufen, der Bildschirm folgt live über den Server.',
   'sdetail.refresh': 'Aktualisieren', 'sdetail.refreshhint': 'Lädt den Frageninhalt aus der Sammlung neu (Textkorrekturen, Bilder, Antworten). Laufende Session: Nur noch nicht gestellte Fragen werden aktualisiert. Karten und Saalcode unverändert.',
   'sdetail.refreshed': '{u} Frage(n) aus der Sammlung aktualisiert — bereits gestellte Fragen bleiben eingefroren. Karten und Saalcode unverändert.',
   'sdetail.addq': 'Hinzufügen', 'sdetail.addtitle': 'Eine Frage am Ende der Session hinzufügen',
@@ -746,6 +751,7 @@ const de = {
   'theme.pop.desc': 'Creme, Violett, Koralle — Brettspiel',
   'theme.noel': 'Weihnachtschalet', 'theme.noel.desc': 'Creme, Tannengrün, Rot, Gold — Festtage (Schneeflocken auf dem Publikumsbildschirm)',
   'play.question': 'Frage', 'play.questions': 'Fragen', 'play.grid': 'Karte',
+  'play.displayremote': 'Beamer an einem anderen Computer? Melden Sie sich dort mit demselben Konto an und öffnen Sie Sessions → 🖥️ Publikumsbildschirm: Er folgt dieser Konsole live.',
   'play.lookfor': 'Suchen Sie die', 'play.onyourgrid': 'auf Ihrer Karte', 'play.offgrid': 'Zusatzfrage — ohne Kartenbezug',
   'play.answer': 'Antwort', 'play.autoreveal': 'Antwort erscheint automatisch\nam Ende des Countdowns', 'play.revealed': 'Antwort angezeigt',
   'play.drawn': 'Gezogene Nummern', 'play.start': 'Erste Frage starten',
